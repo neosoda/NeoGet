@@ -40,6 +40,10 @@ updates:
         applies-to: "security-updates"
         patterns: ["*"]
         update-types: ["minor", "patch"]
+      majeures:
+        applies-to: "version-updates"
+        patterns: ["*"]
+        update-types: ["major"]
   - package-ecosystem: "npm"
     directory: "/"
     schedule:
