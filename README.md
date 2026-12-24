@@ -32,6 +32,10 @@ Logiciels, matériel, réseau, sécurité, performances, réparations et rapport
 
 ---
 
+<div align="center">
+<img src="docs/assets/neoget-tableau-de-bord.png" alt="Tableau de bord de NeoGet 3.0 : anomalies à traiter, ressources et accès rapides" width="100%" />
+</div>
+
 ## Ce que fait NeoGet
 
 | Section | Contenu |
@@ -45,6 +49,12 @@ Logiciels, matériel, réseau, sécurité, performances, réparations et rapport
 | **Optimisation** | Nettoyage, réglages réversibles, démarrage, tâches planifiées, apps intégrées |
 | **Réparation** | SFC, DISM, volume système, Windows Update, WinGet, réseau, outils Windows natifs |
 | **Rapports** | Audit HTML, JSON ou TXT, avec mode anonymisé, historique et restaurations |
+
+| Sécurité | Réparation | Performances |
+|---|---|---|
+| <img src="docs/assets/neoget-securite.png" alt="État de la sécurité, avec les constats classés par gravité" /> | <img src="docs/assets/neoget-reparation.png" alt="Réparations, avec la commande exacte et le niveau de risque" /> | <img src="docs/assets/neoget-performances.png" alt="Processus et ressources du poste" /> |
+
+<sub>Captures prises par la CI sur une machine virtuelle Windows Server 2025.</sub>
 
 ### Des données vérifiables
 

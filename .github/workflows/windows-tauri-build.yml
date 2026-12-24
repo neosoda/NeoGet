@@ -127,7 +127,7 @@ jobs:
   # ci-dessus. Une version déjà publiée n'est jamais modifiée, et la publication,
   # qui crée l'étiquette, reste une décision manuelle.
   draft-release:
-    if: github.ref == 'refs/heads/main' || github.head_ref == 'feat/windows-suite-3.0'
+    if: github.ref == 'refs/heads/main'
     needs: build-windows
     runs-on: ubuntu-latest
     permissions:
