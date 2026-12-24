@@ -21,6 +21,11 @@ de recopier le binaire portable sous le nom de l'installateur. Un artefact mal �
 empreinte valide est le pire des deux mondes : il passe les contrôles d'intégrité tout en
 installant le mauvais contenu.
 
+Sur `main`, la CI prépare aussi un brouillon de release avec l'exécutable et l'installateur qu'elle
+vient de tester, leurs empreintes et les captures de contrôle. Avant de publier : relire les captures,
+retirer `captures-de-controle.zip`, puis publier le brouillon, ce qui crée l'étiquette. Une version
+déjà publiée n'est jamais modifiée.
+
 ## 2. Empreintes SHA-256
 
 `releases/SHA256SUMS.txt` contient une ligne par artefact, au format `sha256sum` :
