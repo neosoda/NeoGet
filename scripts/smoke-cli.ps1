@@ -9,6 +9,7 @@ param(
 $ErrorActionPreference = 'Stop'
 $Exe = (Resolve-Path $Exe).Path
 New-Item -ItemType Directory -Path $Output -Force | Out-Null
+Remove-Item (Join-Path $Output 'NeoGet-*') -ErrorAction SilentlyContinue
 $Output = (Resolve-Path $Output).Path
 
 function Invoke-NeoGet {
@@ -33,7 +34,9 @@ if ((Invoke-NeoGet 'repairs' 0 | ConvertFrom-Json).Count -lt 10) { throw 'Catalo
 $report = Invoke-NeoGet @('audit', '--categories', 'system,storage,security') 0 | ConvertFrom-Json
 if ($report.schema_version -ne 1 -or $report.sections.Count -ne 3) { throw 'Contrat JSON non respecté' }
 if ($report.host_name -ne $env:COMPUTERNAME) { throw "Poste inattendu : $($report.host_name)" }
-if (-not ($report.sections | Where-Object category -eq 'system').data.memory.total_bytes) { throw 'Mémoire absente' }
+# Une session SSH sans droits administrateur n'a pas accès à WMI : l'absence doit alors être justifiée.
+$system = $report.sections | Where-Object category -eq 'system'
+if (-not $system.data.memory.total_bytes -and -not ($system.issues | Where-Object { $_.scope -eq 'os' -and $_.code -eq 'denied' })) { throw 'Mémoire absente sans explication' }
 
 [void](Invoke-NeoGet @('audit', '--format', 'html,json,txt', '--lang', 'fr', '--output', "`"$Output`"") 0)
 $anonymous = Invoke-NeoGet @('audit', '--anonymize', '--lang', 'en') 0

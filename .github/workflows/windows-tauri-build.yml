@@ -148,7 +148,9 @@ jobs:
           version="${TAG#v}"
           mkdir assets
           cp build/NeoGet.exe "assets/NeoGet-$version-x64.exe"
-          cp build/src-tauri/target/release/bundle/nsis/*"$version"*.exe "assets/NeoGet-Setup-$version-x64.exe"
+          cp build/src-tauri/target/release/bundle/nsis/*.exe "assets/NeoGet-Setup-$version-x64.exe"
           cd assets
           sha256sum --binary *.exe > SHA256SUMS.txt
+          # Captures de contrôle, à retirer avant publication.
+          zip -qj controle-captures.zip ../build/smoke/*.png
           gh release create "$TAG" --repo "$GITHUB_REPOSITORY" --verify-tag --draft --title "NeoGet $version" --notes "Voir docs/CHANGELOG.md." *

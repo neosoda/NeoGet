@@ -2,6 +2,9 @@ $ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 $WarningPreference = 'SilentlyContinue'
 $issues = New-Object System.Collections.ArrayList
+# Texte de l'erreur 5 dans la langue de Windows : certaines applets de commande
+# (Get-Partition, Get-MpComputerStatus) ne transmettent un refus que par ce message.
+$deniedText = (New-Object System.ComponentModel.Win32Exception 5).Message.Trim().TrimEnd('.')
 
 # Exécute une partie de la collecte. Un échec est consigné, jamais masqué :
 # le champ concerné devient « indisponible » avec sa cause.
@@ -13,7 +16,7 @@ function Read-Part {
         try { $hr = [int]$_.Exception.HResult } catch {}
         $kind = [string]$_.CategoryInfo.Category
         $code = 'error'
-        if ($kind -in 'PermissionDenied', 'SecurityError' -or $hr -in -2147024891, -2147217405 -or $id -match '0x80041003|0x80070005|AccessDenied|Unauthorized') {
+        if ($kind -in 'PermissionDenied', 'SecurityError' -or $hr -in -2147024891, -2147217405 -or $id -match '0x80041003|0x80070005|AccessDenied|Unauthorized' -or ([string]$_.Exception.Message).Contains($deniedText)) {
             $code = 'denied'
         } elseif ($kind -in 'ObjectNotFound', 'NotInstalled', 'NotImplemented' -or $hr -in -2147217394, -2147217392, -2147217406 -or $id -match '0x8004100e|0x80041010|0x80041002|0x8004100c|CommandNotFound') {
             $code = 'unsupported'
