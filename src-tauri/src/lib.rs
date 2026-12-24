@@ -1,7 +1,36 @@
+mod cleanup;
 mod commands;
+mod health;
+mod journal;
 mod operations;
+mod registry;
+mod services;
+mod storage;
+mod tweaks;
+mod util;
 
 pub use commands::*;
+
+/// État partagé des opérations longues (annulation du nettoyage et des analyses).
+pub struct AppState {
+    pub cleanup_cancel: cleanup::engine::CancelFlag,
+    pub storage_cancel: cleanup::engine::CancelFlag,
+}
+
+impl AppState {
+    pub fn new() -> Self {
+        Self {
+            cleanup_cancel: cleanup::engine::CancelFlag::new(),
+            storage_cancel: cleanup::engine::CancelFlag::new(),
+        }
+    }
+}
+
+impl Default for AppState {
+    fn default() -> Self {
+        Self::new()
+    }
+}
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -49,17 +78,13 @@ pub fn run() {
             .open(hook_log_path.join("NeoGet.log"))
         {
             use std::io::Write;
-            let _ = writeln!(
-                f,
-                "[{}][neoget][ERROR] {}",
-                chrono::Local::now().format("%Y-%m-%d][%H:%M:%S"),
-                msg
-            );
+            let _ = writeln!(f, "[{}][neoget][ERROR] {}", crate::util::now_iso(), msg);
         }
     }));
 
     if let Err(err) = tauri::Builder::default()
         .manage(operations::OperationManager::new())
+        .manage(AppState::new())
         .plugin(
             tauri_plugin_log::Builder::new()
                 .targets([
@@ -97,11 +122,37 @@ pub fn run() {
             commands::run_winget_maintenance_profile,
             commands::cleanup_winget_download_cache,
             commands::open_delivery_optimization_settings,
-            commands::get_windows_tweaks,
-            commands::apply_windows_tweak,
+            tweaks::get_windows_tweaks,
+            tweaks::apply_windows_tweak,
+            tweaks::backup_list,
+            tweaks::backup_restore,
+            tweaks::backup_restore_many,
+            tweaks::backup_delete,
+            tweaks::create_restore_point,
+            cleanup::cleanup_catalog_info,
+            cleanup::cleanup_scan,
+            cleanup::cleanup_execute,
+            cleanup::cleanup_cancel,
+            cleanup::cleanup_get_exclusions,
+            cleanup::cleanup_set_exclusions,
+            cleanup::cleanup_history,
+            storage::storage_list_volumes,
+            storage::storage_analyze,
+            storage::storage_largest_files,
+            storage::storage_file_types,
+            storage::storage_duplicates,
+            storage::storage_delete_files,
+            storage::storage_cancel,
+            storage::storage_open_in_explorer,
+            storage::storage_take_snapshot,
+            storage::storage_history,
+            services::list_windows_services,
+            services::set_service_start_type,
+            services::start_windows_service,
+            services::stop_windows_service,
+            health::get_system_health,
+            health::run_health_action,
             commands::restart_explorer_shell,
-            commands::scan_cleanup_items,
-            commands::clean_windows_items,
             commands::list_windows_app_packages,
             commands::remove_windows_app_package,
             commands::list_startup_entries,
@@ -122,7 +173,7 @@ pub fn run() {
             let _ = writeln!(
                 f,
                 "[{}][neoget][ERROR] Échec du démarrage de NeoGet : {}",
-                chrono::Local::now().format("%Y-%m-%d][%H:%M:%S"),
+                crate::util::now_iso(),
                 err
             );
         }

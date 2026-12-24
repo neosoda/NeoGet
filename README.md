@@ -50,13 +50,17 @@ Installer dix logiciels après une réinstallation Windows, rechercher les mises
 
 | | Espace | Ce que vous pouvez faire |
 |:---:|---|---|
+| 📊 | **Tableau de bord** | État réel du poste : volumes, ressources, opérations en cours, dernière activité de nettoyage. |
 | 📦 | **Starter Pack** | Choisir les logiciels essentiels et installer une sélection en une seule opération. |
 | 🔎 | **Recherche WinGet** | Trouver des applications du catalogue WinGet et les ajouter directement au panier. |
 | 🔄 | **Mises à jour** | Identifier les logiciels à actualiser et lancer une mise à jour individuelle ou groupée. |
 | 🖥️ | **Applications installées** | Consulter l'inventaire local, rechercher et désinstaller des logiciels. |
-| 🧰 | **Toolkit Windows** | Appliquer des réglages système, nettoyer des caches et gérer le démarrage. |
-| 🩺 | **System Doctor** | Consulter les indicateurs système et dépanner le fonctionnement de WinGet. |
-| ⚙️ | **Sources et paramètres** | Gérer les sources WinGet, les profils de maintenance et les préférences d'installation. |
+| 🧹 | **Nettoyage** | Analyser les caches et fichiers temporaires, puis supprimer uniquement ce que vous validez. |
+| 💾 | **Stockage** | Occupation par dossier, gros fichiers, types de fichiers et doublons. |
+| ⚙️ | **Optimisation** | Réglages Windows réversibles, services protégés, démarrage et tâches planifiées. |
+| 🩺 | **System Doctor** | Contrôles de santé, sévérité, recommandations et actions correctives. |
+| 🕘 | **Historique** | Reçus de nettoyage et restaurations des sauvegardes système. |
+| ⚙️ | **Paramètres** | Gérer les sources WinGet, les profils de maintenance et les préférences d'installation. |
 
 ### Pensé pour les opérations réelles
 
@@ -68,9 +72,12 @@ Installer dix logiciels après une réinstallation Windows, rechercher les mises
 
 ### Bien plus qu'un frontend WinGet
 
-Le **Toolkit Windows** regroupe notamment des réglages de l'Explorateur, de la barre des tâches et de la confidentialité, des options de performance, le nettoyage des fichiers temporaires et caches, ainsi que la gestion des applications AppX, des éléments au démarrage et de certaines tâches planifiées.
+Le nettoyage, l'analyse du stockage et les réglages système reposent sur un **moteur natif écrit en Rust**, pas sur des scripts PowerShell génériques :
 
-Les réglages sont proposés individuellement ; vous choisissez ce qui doit changer sur votre machine.
+- **Sélection explicite** : le frontend ne transmet que des identifiants de règles issues d'un catalogue embarqué, jamais un chemin arbitraire.
+- **Garde-fous vérifiés** : racines système, profils d'autres utilisateurs, chemins réseau et points de jonction sont refusés ou jamais traversés.
+- **Bilan honnête** : volume estimé, fichiers réellement supprimés, éléments ignorés et erreurs sont comptabilisés séparément.
+- **Réversibilité réelle** : chaque réglage appliqué sauvegarde l'état précédent, vérifié par empreinte SHA-256 et restaurable depuis l'Historique.
 
 ---
 
@@ -183,9 +190,12 @@ Les opérations d'installation, mise à jour et désinstallation sont centralis�
 
 | Ressource | Contenu |
 |---|---|
+| [Guide de l'utilisateur](docs/USER_GUIDE.md) | Installation, première utilisation, fonctionnalités, dépannage et FAQ |
 | [Guide de démarrage](docs/SETUP.md) | Préparation de l'environnement et commandes de développement |
 | [Architecture](docs/ARCHITECTURE.md) | Frontend, IPC Tauri, backend Rust et orchestration WinGet |
 | [Changelog](docs/CHANGELOG.md) | Historique des versions, correctifs et évolutions |
+| [Packaging](docs/PACKAGING.md) | Chaîne de release, empreintes SHA-256 et étude ARM64 |
+| [Benchmark Kudu](docs/audit/KUDU_BENCHMARK.md) | Audit comparatif du projet de référence et décisions retenues |
 | [Design system](docs/DESIGN_SYSTEM.md) | Principes de l'interface et conventions visuelles |
 | [Maintenance des dépendances](docs/DEPENDENCY_MAINTENANCE.md) | Mises à niveau techniques et qualité des builds |
 

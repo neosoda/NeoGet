@@ -638,7 +638,7 @@ fn escape_powershell_single_quoted(input: &str) -> String {
     input.replace('\'', "''")
 }
 
-async fn run_powershell_json<T>(
+pub(crate) async fn run_powershell_json<T>(
     script: &str,
     timeout: Duration,
     operation: &str,
@@ -674,7 +674,7 @@ where
     })
 }
 
-async fn run_powershell_action(
+pub(crate) async fn run_powershell_action(
     script: &str,
     timeout: Duration,
     operation: &str,
@@ -2381,29 +2381,6 @@ pub async fn list_winget_sources() -> Result<Vec<WinGetSource>, String> {
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct WindowsTweak {
-    pub id: String,
-    pub name: String,
-    pub description: String,
-    pub category: String,
-    pub risk: String,
-    pub enabled: bool,
-    pub requires_admin: bool,
-    pub restart_required: Option<String>,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
-pub struct CleanupItem {
-    pub id: String,
-    pub name: String,
-    pub description: String,
-    pub size_bytes: u64,
-    pub item_count: u64,
-    pub requires_admin: bool,
-    pub selected: bool,
-}
-
-#[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct WindowsAppPackage {
     pub name: String,
     pub package_full_name: String,
@@ -2424,6 +2401,16 @@ pub struct StartupEntry {
     pub kind: String,
     pub value_name: String,
     pub enabled: bool,
+    /// Chemin de l'exécutable ciblé, déduit de la commande.
+    pub target_path: String,
+    /// L'exécutable ciblé existe-t-il encore ?
+    pub target_exists: bool,
+    /// Éditeur signataire du binaire, lorsqu'il est signé.
+    pub publisher: String,
+    /// État de la signature Authenticode.
+    pub signature_status: String,
+    /// Entrée invalide : cible absente ou signature invalide.
+    pub invalid: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -2433,539 +2420,6 @@ pub struct ScheduledTaskEntry {
     pub task_path: String,
     pub state: String,
     pub enabled: bool,
-}
-
-pub const SUPPORTED_WINDOWS_TWEAK_IDS: &[&str] = &[
-    "show_file_extensions",
-    "show_hidden_files",
-    "compact_explorer",
-    "classic_context_menu",
-    "launch_to_this_pc",
-    "clipboard_history",
-    "taskbar_seconds",
-    "hide_widgets",
-    "taskbar_left_align",
-    "taskbar_end_task",
-    "dark_mode",
-    "disable_game_dvr",
-    "disable_mouse_acceleration",
-    "reduce_suggestions",
-    "disable_copilot",
-    "disable_bing_search",
-    "speed_up_menus",
-    "numlock_on_boot",
-    "disable_hibernation",
-];
-
-pub const SUPPORTED_CLEANUP_ITEM_IDS: &[&str] = &[
-    "user_temp",
-    "system_temp",
-    "prefetch",
-    "thumbnail_cache",
-    "crash_dumps",
-    "windows_update_cache",
-    "recycle_bin",
-];
-
-pub fn is_supported_windows_tweak_id(id: &str) -> bool {
-    SUPPORTED_WINDOWS_TWEAK_IDS.contains(&id)
-}
-
-pub fn is_supported_cleanup_item_id(id: &str) -> bool {
-    SUPPORTED_CLEANUP_ITEM_IDS.contains(&id)
-}
-
-#[tauri::command]
-pub async fn get_windows_tweaks() -> Result<Vec<WindowsTweak>, String> {
-    let script = r#"
-$ProgressPreference = 'SilentlyContinue'
-$WarningPreference = 'SilentlyContinue'
-
-function Get-DwordValue {
-    param([string]$Path, [string]$Name, [int]$Default)
-    try {
-        $value = (Get-ItemProperty -Path $Path -Name $Name -ErrorAction Stop).$Name
-        if ($null -eq $value) { return $Default }
-        return [int]$value
-    } catch {
-        return $Default
-    }
-}
-
-function Get-StringValue {
-    param([string]$Path, [string]$Name, [string]$Default)
-    try {
-        $value = (Get-ItemProperty -Path $Path -Name $Name -ErrorAction Stop).$Name
-        if ($null -eq $value) { return $Default }
-        return [string]$value
-    } catch {
-        return $Default
-    }
-}
-
-function Test-Key {
-    param([string]$Path)
-    try { return (Test-Path -Path $Path) } catch { return $false }
-}
-
-$advanced = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
-$taskbarDev = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings'
-$personalize = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
-$clipboard = 'HKCU:\Software\Microsoft\Clipboard'
-$explorerPolicy = 'HKCU:\Software\Policies\Microsoft\Windows\Explorer'
-$desktop = 'HKCU:\Control Panel\Desktop'
-$mouse = 'HKCU:\Control Panel\Mouse'
-$keyboard = 'HKCU:\Control Panel\Keyboard'
-$contentDelivery = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
-$advertising = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo'
-$copilot = 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot'
-$classicMenu = 'HKCU:\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}\InprocServer32'
-$hibernate = Get-DwordValue 'HKLM:\SYSTEM\CurrentControlSet\Control\Power' 'HibernateEnabled' 1
-
-$items = @(
-    [pscustomobject]@{
-        id = 'show_file_extensions'
-        name = 'Afficher les extensions'
-        description = 'Rend visibles les extensions de fichiers dans l Explorateur.'
-        category = 'Explorateur'
-        risk = 'Faible'
-        enabled = ((Get-DwordValue $advanced 'HideFileExt' 1) -eq 0)
-        requires_admin = $false
-        restart_required = 'Explorateur'
-    },
-    [pscustomobject]@{
-        id = 'show_hidden_files'
-        name = 'Afficher les fichiers caches'
-        description = 'Affiche les fichiers et dossiers caches pour faciliter le diagnostic.'
-        category = 'Explorateur'
-        risk = 'Faible'
-        enabled = ((Get-DwordValue $advanced 'Hidden' 2) -eq 1)
-        requires_admin = $false
-        restart_required = 'Explorateur'
-    },
-    [pscustomobject]@{
-        id = 'compact_explorer'
-        name = 'Vue compacte Explorer'
-        description = 'Reduit l espacement vertical dans les listes de fichiers.'
-        category = 'Explorateur'
-        risk = 'Faible'
-        enabled = ((Get-DwordValue $advanced 'UseCompactMode' 0) -eq 1)
-        requires_admin = $false
-        restart_required = 'Explorateur'
-    },
-    [pscustomobject]@{
-        id = 'classic_context_menu'
-        name = 'Menu contextuel classique'
-        description = 'Restaure le menu clic droit complet de Windows 10 sur Windows 11.'
-        category = 'Explorateur'
-        risk = 'Modere'
-        enabled = (Test-Key $classicMenu)
-        requires_admin = $false
-        restart_required = 'Explorateur'
-    },
-    [pscustomobject]@{
-        id = 'launch_to_this_pc'
-        name = 'Ouvrir Explorer sur Ce PC'
-        description = 'Ouvre l Explorateur Windows directement sur Ce PC au lieu de Accueil.'
-        category = 'Explorateur'
-        risk = 'Faible'
-        enabled = ((Get-DwordValue $advanced 'LaunchTo' 2) -eq 1)
-        requires_admin = $false
-        restart_required = $null
-    },
-    [pscustomobject]@{
-        id = 'clipboard_history'
-        name = 'Historique du presse-papiers'
-        description = 'Active l historique multi-elements du presse-papiers (Win + V).'
-        category = 'Explorateur'
-        risk = 'Faible'
-        enabled = ((Get-DwordValue $clipboard 'EnableClipboardHistory' 0) -eq 1)
-        requires_admin = $false
-        restart_required = $null
-    },
-    [pscustomobject]@{
-        id = 'taskbar_seconds'
-        name = 'Secondes dans l horloge'
-        description = 'Affiche les secondes dans l horloge de la barre des taches.'
-        category = 'Interface'
-        risk = 'Faible'
-        enabled = ((Get-DwordValue $advanced 'ShowSecondsInSystemClock' 0) -eq 1)
-        requires_admin = $false
-        restart_required = 'Explorateur'
-    },
-    [pscustomobject]@{
-        id = 'hide_widgets'
-        name = 'Masquer les widgets'
-        description = 'Retire le bouton Widgets de la barre des taches.'
-        category = 'Interface'
-        risk = 'Faible'
-        enabled = ((Get-DwordValue $advanced 'TaskbarDa' 1) -eq 0)
-        requires_admin = $false
-        restart_required = 'Explorateur'
-    },
-    [pscustomobject]@{
-        id = 'taskbar_left_align'
-        name = 'Barre des taches a gauche'
-        description = 'Aligne les icones de la barre des taches a gauche sur Windows 11.'
-        category = 'Interface'
-        risk = 'Faible'
-        enabled = ((Get-DwordValue $advanced 'TaskbarAl' 1) -eq 0)
-        requires_admin = $false
-        restart_required = 'Explorateur'
-    },
-    [pscustomobject]@{
-        id = 'taskbar_end_task'
-        name = 'Bouton Fin de tache (Barre des taches)'
-        description = 'Ajoute l option Fin de tache au clic droit sur une application dans la barre des taches.'
-        category = 'Interface'
-        risk = 'Faible'
-        enabled = ((Get-DwordValue $taskbarDev 'TaskbarEndTask' 0) -eq 1)
-        requires_admin = $false
-        restart_required = $null
-    },
-    [pscustomobject]@{
-        id = 'dark_mode'
-        name = 'Theme sombre Windows & Apps'
-        description = 'Active le mode sombre natif pour le systeme Windows et les applications.'
-        category = 'Apparence'
-        risk = 'Faible'
-        enabled = (((Get-DwordValue $personalize 'AppsUseLightTheme' 1) -eq 0) -and ((Get-DwordValue $personalize 'SystemUsesLightTheme' 1) -eq 0))
-        requires_admin = $false
-        restart_required = $null
-    },
-    [pscustomobject]@{
-        id = 'disable_game_dvr'
-        name = 'Desactiver Game DVR'
-        description = 'Coupe l enregistrement en arriere-plan Xbox Game Bar.'
-        category = 'Gaming'
-        risk = 'Faible'
-        enabled = ((Get-DwordValue 'HKCU:\System\GameConfigStore' 'GameDVR_Enabled' 1) -eq 0)
-        requires_admin = $false
-        restart_required = $null
-    },
-    [pscustomobject]@{
-        id = 'disable_mouse_acceleration'
-        name = 'Desactiver l acceleration souris'
-        description = 'Desactive l amelioration de la precision du pointeur pour un mouvement 1:1.'
-        category = 'Gaming'
-        risk = 'Faible'
-        enabled = (((Get-StringValue $mouse 'MouseSpeed' '1') -eq '0') -and ((Get-StringValue $mouse 'MouseThreshold1' '6') -eq '0') -and ((Get-StringValue $mouse 'MouseThreshold2' '10') -eq '0'))
-        requires_admin = $false
-        restart_required = 'Session'
-    },
-    [pscustomobject]@{
-        id = 'reduce_suggestions'
-        name = 'Reduire les suggestions'
-        description = 'Desactive plusieurs recommandations, publicites et contenus suggeres.'
-        category = 'Confidentialite'
-        risk = 'Faible'
-        enabled = ((Get-DwordValue $advertising 'Enabled' 1) -eq 0)
-        requires_admin = $false
-        restart_required = $null
-    },
-    [pscustomobject]@{
-        id = 'disable_copilot'
-        name = 'Desactiver Copilot'
-        description = 'Applique la strategie utilisateur qui masque Windows Copilot.'
-        category = 'Confidentialite'
-        risk = 'Faible'
-        enabled = ((Get-DwordValue $copilot 'TurnOffWindowsCopilot' 0) -eq 1)
-        requires_admin = $false
-        restart_required = 'Session'
-    },
-    [pscustomobject]@{
-        id = 'disable_bing_search'
-        name = 'Desactiver Bing dans le menu Demarrer'
-        description = 'Coupe les resultats web Bing et suggestions en ligne dans la recherche Windows.'
-        category = 'Confidentialite'
-        risk = 'Faible'
-        enabled = ((Get-DwordValue $explorerPolicy 'DisableSearchBoxSuggestions' 0) -eq 1)
-        requires_admin = $false
-        restart_required = 'Explorateur'
-    },
-    [pscustomobject]@{
-        id = 'speed_up_menus'
-        name = 'Accelerer l affichage des menus'
-        description = 'Reduit MenuShowDelay et supprime le delai de demarrage Explorer.'
-        category = 'Performance'
-        risk = 'Faible'
-        enabled = ((Get-StringValue $desktop 'MenuShowDelay' '400') -eq '0')
-        requires_admin = $false
-        restart_required = 'Explorateur'
-    },
-    [pscustomobject]@{
-        id = 'numlock_on_boot'
-        name = 'Activer Verr Num au demarrage'
-        description = 'Active automatiquement le pave numerique a l ouverture de session.'
-        category = 'Systeme'
-        risk = 'Faible'
-        enabled = ((Get-StringValue $keyboard 'InitialKeyboardIndicators' '0') -eq '2')
-        requires_admin = $false
-        restart_required = $null
-    },
-    [pscustomobject]@{
-        id = 'disable_hibernation'
-        name = 'Desactiver l hibernation'
-        description = 'Desactive hiberfil.sys et libere l espace disque associe.'
-        category = 'Energie'
-        risk = 'Modere'
-        enabled = ($hibernate -eq 0)
-        requires_admin = $true
-        restart_required = $null
-    }
-)
-
-ConvertTo-Json -InputObject @($items) -Depth 5 -Compress
-"#;
-
-    run_powershell_json(
-        script,
-        POWERSHELL_CHECK_TIMEOUT,
-        "la lecture des optimisations Windows",
-    )
-    .await
-}
-
-#[tauri::command]
-pub async fn apply_windows_tweak(
-    manager: State<'_, OperationManager>,
-    id: String,
-    enabled: bool,
-) -> Result<String, String> {
-    if !is_supported_windows_tweak_id(&id) {
-        return Err(format!("Optimisation inconnue : {}", id));
-    }
-    let _permit = manager.try_exclusive()?;
-    let ps_enabled = if enabled { "$true" } else { "$false" };
-    let script_template = match id.as_str() {
-        "show_file_extensions" => {
-            r#"
-$enable = __ENABLED__
-$path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name HideFileExt -PropertyType DWord -Value $(if ($enable) { 0 } else { 1 }) -Force | Out-Null
-Write-Output 'Extensions de fichiers mises a jour.'
-"#
-        }
-        "show_hidden_files" => {
-            r#"
-$enable = __ENABLED__
-$path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name Hidden -PropertyType DWord -Value $(if ($enable) { 1 } else { 2 }) -Force | Out-Null
-Write-Output 'Affichage des fichiers caches mis a jour.'
-"#
-        }
-        "compact_explorer" => {
-            r#"
-$enable = __ENABLED__
-$path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name UseCompactMode -PropertyType DWord -Value $(if ($enable) { 1 } else { 0 }) -Force | Out-Null
-Write-Output 'Vue compacte de l Explorateur mise a jour.'
-"#
-        }
-        "classic_context_menu" => {
-            r#"
-$enable = __ENABLED__
-$key = 'HKCU\Software\Classes\CLSID\{86ca1aa0-34aa-4e8b-a509-50c905bae2a2}'
-if ($enable) {
-    reg.exe add "$key\InprocServer32" /ve /f | Out-Null
-} else {
-    reg.exe delete $key /f 2>$null | Out-Null
-}
-Write-Output 'Menu contextuel classique mis a jour.'
-"#
-        }
-        "launch_to_this_pc" => {
-            r#"
-$enable = __ENABLED__
-$path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name LaunchTo -PropertyType DWord -Value $(if ($enable) { 1 } else { 2 }) -Force | Out-Null
-Write-Output 'Dossier d ouverture Explorer mis a jour.'
-"#
-        }
-        "clipboard_history" => {
-            r#"
-$enable = __ENABLED__
-$path = 'HKCU:\Software\Microsoft\Clipboard'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name EnableClipboardHistory -PropertyType DWord -Value $(if ($enable) { 1 } else { 0 }) -Force | Out-Null
-Write-Output 'Historique du presse-papiers mis a jour.'
-"#
-        }
-        "taskbar_seconds" => {
-            r#"
-$enable = __ENABLED__
-$path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name ShowSecondsInSystemClock -PropertyType DWord -Value $(if ($enable) { 1 } else { 0 }) -Force | Out-Null
-Write-Output 'Horloge de la barre des taches mise a jour.'
-"#
-        }
-        "hide_widgets" => {
-            r#"
-$enable = __ENABLED__
-$path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name TaskbarDa -PropertyType DWord -Value $(if ($enable) { 0 } else { 1 }) -Force | Out-Null
-Write-Output 'Bouton Widgets mis a jour.'
-"#
-        }
-        "taskbar_left_align" => {
-            r#"
-$enable = __ENABLED__
-$path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name TaskbarAl -PropertyType DWord -Value $(if ($enable) { 0 } else { 1 }) -Force | Out-Null
-Write-Output 'Alignement de la barre des taches mis a jour.'
-"#
-        }
-        "taskbar_end_task" => {
-            r#"
-$enable = __ENABLED__
-$path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced\TaskbarDeveloperSettings'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name TaskbarEndTask -PropertyType DWord -Value $(if ($enable) { 1 } else { 0 }) -Force | Out-Null
-Write-Output 'Option Fin de tache dans la barre des taches mise a jour.'
-"#
-        }
-        "dark_mode" => {
-            r#"
-$enable = __ENABLED__
-$val = if ($enable) { 0 } else { 1 }
-$path = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Themes\Personalize'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name AppsUseLightTheme -PropertyType DWord -Value $val -Force | Out-Null
-New-ItemProperty -Path $path -Name SystemUsesLightTheme -PropertyType DWord -Value $val -Force | Out-Null
-Write-Output 'Theme sombre Windows mis a jour.'
-"#
-        }
-        "disable_game_dvr" => {
-            r#"
-$enable = __ENABLED__
-$capture = if ($enable) { 0 } else { 1 }
-New-Item -Path 'HKCU:\System\GameConfigStore' -Force | Out-Null
-New-Item -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Force | Out-Null
-New-ItemProperty -Path 'HKCU:\System\GameConfigStore' -Name GameDVR_Enabled -PropertyType DWord -Value $capture -Force | Out-Null
-New-ItemProperty -Path 'HKCU:\Software\Microsoft\Windows\CurrentVersion\GameDVR' -Name AppCaptureEnabled -PropertyType DWord -Value $capture -Force | Out-Null
-Write-Output 'Xbox Game DVR mis a jour.'
-"#
-        }
-        "disable_mouse_acceleration" => {
-            r#"
-$enable = __ENABLED__
-$path = 'HKCU:\Control Panel\Mouse'
-New-Item -Path $path -Force | Out-Null
-if ($enable) {
-    New-ItemProperty -Path $path -Name MouseSpeed -PropertyType String -Value '0' -Force | Out-Null
-    New-ItemProperty -Path $path -Name MouseThreshold1 -PropertyType String -Value '0' -Force | Out-Null
-    New-ItemProperty -Path $path -Name MouseThreshold2 -PropertyType String -Value '0' -Force | Out-Null
-} else {
-    New-ItemProperty -Path $path -Name MouseSpeed -PropertyType String -Value '1' -Force | Out-Null
-    New-ItemProperty -Path $path -Name MouseThreshold1 -PropertyType String -Value '6' -Force | Out-Null
-    New-ItemProperty -Path $path -Name MouseThreshold2 -PropertyType String -Value '10' -Force | Out-Null
-}
-Write-Output 'Acceleration souris mise a jour.'
-"#
-        }
-        "reduce_suggestions" => {
-            r#"
-$enable = __ENABLED__
-$value = if ($enable) { 0 } else { 1 }
-$paths = @(
-    'HKCU:\Software\Microsoft\Windows\CurrentVersion\AdvertisingInfo',
-    'HKCU:\Software\Microsoft\Windows\CurrentVersion\ContentDeliveryManager'
-)
-foreach ($path in $paths) { New-Item -Path $path -Force | Out-Null }
-New-ItemProperty -Path $paths[0] -Name Enabled -PropertyType DWord -Value $value -Force | Out-Null
-$names = @(
-    'ContentDeliveryAllowed',
-    'OemPreInstalledAppsEnabled',
-    'PreInstalledAppsEnabled',
-    'SilentInstalledAppsEnabled',
-    'SubscribedContent-338387Enabled',
-    'SubscribedContent-338388Enabled',
-    'SubscribedContent-338389Enabled',
-    'SubscribedContent-353694Enabled',
-    'SubscribedContent-353696Enabled',
-    'SystemPaneSuggestionsEnabled'
-)
-foreach ($name in $names) {
-    New-ItemProperty -Path $paths[1] -Name $name -PropertyType DWord -Value $value -Force | Out-Null
-}
-Write-Output 'Suggestions et contenus sponsorises mis a jour.'
-"#
-        }
-        "disable_copilot" => {
-            r#"
-$enable = __ENABLED__
-$path = 'HKCU:\Software\Policies\Microsoft\Windows\WindowsCopilot'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name TurnOffWindowsCopilot -PropertyType DWord -Value $(if ($enable) { 1 } else { 0 }) -Force | Out-Null
-Write-Output 'Strategie Copilot mise a jour.'
-"#
-        }
-        "disable_bing_search" => {
-            r#"
-$enable = __ENABLED__
-$path = 'HKCU:\Software\Policies\Microsoft\Windows\Explorer'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name DisableSearchBoxSuggestions -PropertyType DWord -Value $(if ($enable) { 1 } else { 0 }) -Force | Out-Null
-Write-Output 'Recherche web Bing dans le menu Demarrer mise a jour.'
-"#
-        }
-        "speed_up_menus" => {
-            r#"
-$enable = __ENABLED__
-$desktopPath = 'HKCU:\Control Panel\Desktop'
-$serializePath = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Explorer\Serialize'
-New-Item -Path $desktopPath -Force | Out-Null
-New-Item -Path $serializePath -Force | Out-Null
-New-ItemProperty -Path $desktopPath -Name MenuShowDelay -PropertyType String -Value $(if ($enable) { '0' } else { '400' }) -Force | Out-Null
-New-ItemProperty -Path $serializePath -Name StartupDelayInMSec -PropertyType DWord -Value $(if ($enable) { 0 } else { 1000 }) -Force | Out-Null
-Write-Output 'Delai d affichage des menus mis a jour.'
-"#
-        }
-        "numlock_on_boot" => {
-            r#"
-$enable = __ENABLED__
-$val = if ($enable) { '2' } else { '0' }
-$path = 'HKCU:\Control Panel\Keyboard'
-New-Item -Path $path -Force | Out-Null
-New-ItemProperty -Path $path -Name InitialKeyboardIndicators -PropertyType String -Value $val -Force | Out-Null
-try {
-    New-PSDrive -Name HKU -PSProvider Registry -Root HKEY_USERS -ErrorAction SilentlyContinue | Out-Null
-    if (Test-Path 'HKU:\.DEFAULT\Control Panel\Keyboard') {
-        New-ItemProperty -Path 'HKU:\.DEFAULT\Control Panel\Keyboard' -Name InitialKeyboardIndicators -PropertyType String -Value $val -Force -ErrorAction SilentlyContinue | Out-Null
-    }
-} catch {}
-Write-Output 'Etat Verr Num au demarrage mis a jour.'
-"#
-        }
-        "disable_hibernation" => {
-            r#"
-$enable = __ENABLED__
-if ($enable) {
-    powercfg.exe /hibernate off
-} else {
-    powercfg.exe /hibernate on
-}
-if ($LASTEXITCODE -ne 0) { throw 'powercfg a retourne une erreur. Relancez NeoGet en administrateur.' }
-Write-Output 'Etat de l hibernation mis a jour.'
-"#
-        }
-        _ => return Err(format!("Optimisation inconnue : {}", id)),
-    };
-
-    let script = script_template.replace("__ENABLED__", ps_enabled);
-    run_powershell_action(
-        &script,
-        Duration::from_secs(60),
-        "l'application de l'optimisation Windows",
-    )
-    .await
 }
 
 #[tauri::command]
@@ -2986,190 +2440,6 @@ Write-Output 'Explorateur Windows redemarre.'
         "le redemarrage de l'Explorateur",
     )
     .await
-}
-
-#[tauri::command]
-pub async fn scan_cleanup_items() -> Result<Vec<CleanupItem>, String> {
-    let script = r#"
-$ProgressPreference = 'SilentlyContinue'
-$WarningPreference = 'SilentlyContinue'
-
-function Measure-CleanupPath {
-    param([string[]]$Paths, [string]$Filter = '*')
-    $bytes = [int64]0
-    $count = [int64]0
-    foreach ($path in $Paths) {
-        if (-not [string]::IsNullOrWhiteSpace($path) -and (Test-Path -LiteralPath $path)) {
-            try {
-                Get-ChildItem -LiteralPath $path -Filter $Filter -Force -Recurse -ErrorAction SilentlyContinue |
-                    Where-Object { -not $_.PSIsContainer } |
-                    ForEach-Object {
-                        $bytes += [int64]$_.Length
-                        $count += 1
-                    }
-            } catch {}
-        }
-    }
-    [pscustomobject]@{ bytes = $bytes; count = $count }
-}
-
-$defs = @(
-    [pscustomobject]@{
-        id = 'user_temp'
-        name = 'Temporaires utilisateur'
-        description = 'Caches et fichiers temporaires du profil courant.'
-        paths = @($env:TEMP, $env:TMP)
-        filter = '*'
-        requires_admin = $false
-        selected = $true
-    },
-    [pscustomobject]@{
-        id = 'system_temp'
-        name = 'Temporaires Windows'
-        description = 'Fichiers temporaires systeme dans Windows\Temp.'
-        paths = @((Join-Path $env:WINDIR 'Temp'))
-        filter = '*'
-        requires_admin = $true
-        selected = $false
-    },
-    [pscustomobject]@{
-        id = 'prefetch'
-        name = 'Prefetch'
-        description = 'Cache de lancement Windows, reconstruit automatiquement.'
-        paths = @((Join-Path $env:WINDIR 'Prefetch'))
-        filter = '*'
-        requires_admin = $true
-        selected = $false
-    },
-    [pscustomobject]@{
-        id = 'thumbnail_cache'
-        name = 'Miniatures Explorer'
-        description = 'Base locale des miniatures d images et videos.'
-        paths = @((Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Explorer'))
-        filter = 'thumbcache*.db'
-        requires_admin = $false
-        selected = $true
-    },
-    [pscustomobject]@{
-        id = 'crash_dumps'
-        name = 'Rapports de plantage (CrashDumps)'
-        description = 'Fichiers de vidage memoire locaux des applications plantees.'
-        paths = @((Join-Path $env:LOCALAPPDATA 'CrashDumps'))
-        filter = '*.dmp'
-        requires_admin = $false
-        selected = $true
-    },
-    [pscustomobject]@{
-        id = 'windows_update_cache'
-        name = 'Cache Windows Update'
-        description = 'Paquets telecharges par Windows Update.'
-        paths = @((Join-Path $env:WINDIR 'SoftwareDistribution\Download'))
-        filter = '*'
-        requires_admin = $true
-        selected = $false
-    },
-    [pscustomobject]@{
-        id = 'recycle_bin'
-        name = 'Corbeille'
-        description = 'Elements supprimes conserves sur les lecteurs locaux.'
-        paths = @('C:\$Recycle.Bin')
-        filter = '*'
-        requires_admin = $false
-        selected = $false
-    }
-)
-
-$items = foreach ($def in $defs) {
-    $measure = Measure-CleanupPath -Paths $def.paths -Filter $def.filter
-    [pscustomobject]@{
-        id = $def.id
-        name = $def.name
-        description = $def.description
-        size_bytes = [int64]$measure.bytes
-        item_count = [int64]$measure.count
-        requires_admin = [bool]$def.requires_admin
-        selected = [bool]$def.selected
-    }
-}
-
-ConvertTo-Json -InputObject @($items) -Depth 5 -Compress
-"#;
-
-    run_powershell_json(script, Duration::from_secs(120), "le scan de nettoyage").await
-}
-
-#[tauri::command]
-pub async fn clean_windows_items(
-    manager: State<'_, OperationManager>,
-    ids: Vec<String>,
-) -> Result<String, String> {
-    if ids.is_empty() {
-        return Err("Aucun element de nettoyage selectionne.".to_string());
-    }
-    if let Some(unknown) = ids.iter().find(|id| !is_supported_cleanup_item_id(id)) {
-        return Err(format!("Zone de nettoyage inconnue : {}", unknown));
-    }
-    let _permit = manager.try_exclusive()?;
-
-    let ids_json = serde_json::to_string(&ids)
-        .map_err(|e| format!("Erreur de preparation du nettoyage : {}", e))?;
-    let escaped_ids = escape_powershell_single_quoted(&ids_json);
-    let script = r#"
-$ProgressPreference = 'SilentlyContinue'
-$WarningPreference = 'SilentlyContinue'
-$ids = '__IDS_JSON__' | ConvertFrom-Json
-$processed = 0
-
-function Clear-Children {
-    param([string[]]$Paths, [string]$Filter = '*')
-    foreach ($path in $Paths) {
-        if (-not [string]::IsNullOrWhiteSpace($path) -and (Test-Path -LiteralPath $path)) {
-            try {
-                Get-ChildItem -LiteralPath $path -Filter $Filter -Force -ErrorAction SilentlyContinue |
-                    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-            } catch {}
-        }
-    }
-}
-
-foreach ($id in @($ids)) {
-    switch ($id) {
-        'user_temp' {
-            Clear-Children -Paths @($env:TEMP, $env:TMP)
-            $processed++
-        }
-        'system_temp' {
-            Clear-Children -Paths @((Join-Path $env:WINDIR 'Temp'))
-            $processed++
-        }
-        'prefetch' {
-            Clear-Children -Paths @((Join-Path $env:WINDIR 'Prefetch'))
-            $processed++
-        }
-        'thumbnail_cache' {
-            Clear-Children -Paths @((Join-Path $env:LOCALAPPDATA 'Microsoft\Windows\Explorer')) -Filter 'thumbcache*.db'
-            $processed++
-        }
-        'crash_dumps' {
-            Clear-Children -Paths @((Join-Path $env:LOCALAPPDATA 'CrashDumps')) -Filter '*.dmp'
-            $processed++
-        }
-        'windows_update_cache' {
-            Clear-Children -Paths @((Join-Path $env:WINDIR 'SoftwareDistribution\Download'))
-            $processed++
-        }
-        'recycle_bin' {
-            try { Clear-RecycleBin -Force -ErrorAction SilentlyContinue } catch {}
-            $processed++
-        }
-    }
-}
-
-Write-Output ("Nettoyage termine : {0} zone(s) traitee(s)." -f $processed)
-"#
-    .replace("__IDS_JSON__", &escaped_ids);
-
-    run_powershell_action(&script, Duration::from_secs(180), "le nettoyage Windows").await
 }
 
 #[tauri::command]
@@ -3258,6 +2528,45 @@ function Get-StartupApprovedEnabled {
     return $true
 }
 
+function Get-TargetInfo {
+    param([string]$Command)
+
+    $exe = $null
+    if ($Command -match '^\s*"([^"]+\.exe)"') {
+        $exe = $Matches[1]
+    } elseif ($Command -match '^\s*([^\s"]+\.exe)') {
+        $exe = $Matches[1]
+    } elseif ($Command -match '^\s*"([^"]+)"') {
+        $exe = $Matches[1]
+    } elseif ($Command -match '^\s*([^\s"]+)') {
+        $exe = $Matches[1]
+    }
+
+    $exists = $false
+    if ($exe) {
+        try { $exists = Test-Path -LiteralPath $exe } catch { $exists = $false }
+    }
+
+    $publisher = ''
+    $signature = 'inconnu'
+    if ($exe -and $exists) {
+        try {
+            $sig = Get-AuthenticodeSignature -FilePath $exe -ErrorAction SilentlyContinue
+            if ($sig) {
+                $signature = [string]$sig.Status
+                if ($sig.SignerCertificate) { $publisher = [string]$sig.SignerCertificate.Subject }
+            }
+        } catch {}
+    }
+
+    [pscustomobject]@{
+        target_path = [string]$exe
+        target_exists = [bool]$exists
+        publisher = $publisher
+        signature_status = $signature
+    }
+}
+
 function Add-RunEntries {
     param([System.Collections.ArrayList]$Items, [string]$Root, [string]$Scope, [string]$Path, [string]$Kind)
     $fullPath = "$Root\$Path"
@@ -3266,6 +2575,8 @@ function Add-RunEntries {
         foreach ($prop in $props.PSObject.Properties) {
             if ($prop.Name -like 'PS*') { continue }
             $enabled = Get-StartupApprovedEnabled -Root $Root -Kind $Kind -ValueName $prop.Name
+            $target = Get-TargetInfo -Command ([string]$prop.Value)
+            $invalid = (-not $target.target_exists) -or ($target.signature_status -eq 'NotSigned' -and $target.target_exists)
             [void]$Items.Add([pscustomobject]@{
                 id = "$Scope|$Kind|$($prop.Name)"
                 name = [string]$prop.Name
@@ -3275,6 +2586,11 @@ function Add-RunEntries {
                 kind = $Kind
                 value_name = [string]$prop.Name
                 enabled = [bool]$enabled
+                target_path = [string]$target.target_path
+                target_exists = [bool]$target.target_exists
+                publisher = [string]$target.publisher
+                signature_status = [string]$target.signature_status
+                invalid = [bool]$invalid
             })
         }
     } catch {}
@@ -3289,6 +2605,7 @@ function Add-StartupFolderEntries {
             ForEach-Object {
                 $root = if ($Scope -eq 'HKLM') { 'HKLM:' } else { 'HKCU:' }
                 $enabled = Get-StartupApprovedEnabled -Root $root -Kind 'StartupFolder' -ValueName $_.Name
+                $target = Get-TargetInfo -Command ([string]$_.FullName)
                 [void]$Items.Add([pscustomobject]@{
                     id = "$Scope|StartupFolder|$($_.Name)"
                     name = [string]$_.BaseName
@@ -3298,6 +2615,11 @@ function Add-StartupFolderEntries {
                     kind = 'StartupFolder'
                     value_name = [string]$_.Name
                     enabled = [bool]$enabled
+                    target_path = [string]$target.target_path
+                    target_exists = [bool]$target.target_exists
+                    publisher = [string]$target.publisher
+                    signature_status = [string]$target.signature_status
+                    invalid = [bool](-not $target.target_exists)
                 })
             }
     } catch {}
@@ -3324,6 +2646,42 @@ pub async fn set_startup_entry_enabled(
     enabled: bool,
 ) -> Result<String, String> {
     let _permit = manager.try_exclusive()?;
+
+    // Sauvegarde de l'état précédent (valeur binaire StartupApproved) afin que
+    // la modification soit réversible depuis l'espace Historique.
+    let hive = if entry.scope.eq_ignore_ascii_case("HKLM") {
+        "HKEY_LOCAL_MACHINE"
+    } else {
+        "HKEY_CURRENT_USER"
+    };
+    let approved_subkey = match entry.kind.as_str() {
+        "RunOnce" => "RunOnce",
+        "StartupFolder" => "StartupFolder",
+        _ => "Run",
+    };
+    let approved_key = format!(
+        "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\{}",
+        approved_subkey
+    );
+    let previous =
+        crate::registry::query_value(hive, &approved_key, &entry.value_name).unwrap_or(None);
+    let backup = crate::journal::BackupEntry::new(
+        "startup",
+        &format!(
+            "{} ({})",
+            entry.name,
+            if enabled { "activé" } else { "désactivé" }
+        ),
+        vec![crate::journal::BackupItem::Registry {
+            hive: hive.to_string(),
+            key: approved_key.clone(),
+            name: entry.value_name.clone(),
+            previous,
+        }],
+        Some("État de démarrage d'une entrée".to_string()),
+    );
+    crate::journal::append_backup(&backup)?;
+
     let entry_json = serde_json::to_string(&entry)
         .map_err(|e| format!("Erreur de preparation du demarrage : {}", e))?;
     let escaped_entry = escape_powershell_single_quoted(&entry_json);
@@ -3360,6 +2718,7 @@ Write-Output ("Demarrage mis a jour : {0}" -f $entry.name)
         "la mise a jour du demarrage",
     )
     .await
+    .map(|message| format!("{} Sauvegarde {} creee.", message, backup.id))
 }
 
 #[tauri::command]
@@ -3686,33 +3045,5 @@ mod tests {
             }
             Err(e) => println!("ERROR in list_winget_sources: {}", e),
         }
-    }
-
-    #[test]
-    fn supported_windows_tweaks_whitelist_is_valid() {
-        assert_eq!(SUPPORTED_WINDOWS_TWEAK_IDS.len(), 19);
-        assert!(is_supported_windows_tweak_id("dark_mode"));
-        assert!(is_supported_windows_tweak_id("taskbar_left_align"));
-        assert!(is_supported_windows_tweak_id("taskbar_end_task"));
-        assert!(is_supported_windows_tweak_id("clipboard_history"));
-        assert!(is_supported_windows_tweak_id("launch_to_this_pc"));
-        assert!(is_supported_windows_tweak_id("disable_bing_search"));
-        assert!(is_supported_windows_tweak_id("speed_up_menus"));
-        assert!(is_supported_windows_tweak_id("numlock_on_boot"));
-        assert!(is_supported_windows_tweak_id("disable_mouse_acceleration"));
-        assert!(!is_supported_windows_tweak_id("unknown_tweak"));
-    }
-
-    #[test]
-    fn supported_cleanup_items_whitelist_is_valid() {
-        assert_eq!(SUPPORTED_CLEANUP_ITEM_IDS.len(), 7);
-        assert!(is_supported_cleanup_item_id("user_temp"));
-        assert!(is_supported_cleanup_item_id("system_temp"));
-        assert!(is_supported_cleanup_item_id("prefetch"));
-        assert!(is_supported_cleanup_item_id("thumbnail_cache"));
-        assert!(is_supported_cleanup_item_id("crash_dumps"));
-        assert!(is_supported_cleanup_item_id("windows_update_cache"));
-        assert!(is_supported_cleanup_item_id("recycle_bin"));
-        assert!(!is_supported_cleanup_item_id("unknown_cleanup"));
     }
 }
