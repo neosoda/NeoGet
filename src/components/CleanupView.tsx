@@ -190,7 +190,7 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
     <div className="space-y-5 pb-24">
       <div>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
+          <div className="min-w-0 flex-1">
             <h1 className="page-title">{t('Centre de nettoyage')}</h1>
             <p className="page-copy mt-2">
               {t('Analyse non destructive, sélection explicite, puis suppression contrôlée. Seules les règles du catalogue embarqué peuvent être exécutées : aucun chemin libre n’est accepté depuis l’interface.')}
@@ -202,7 +202,7 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
               </p>
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 lg:shrink-0">
             <button onClick={runScan} disabled={scanning || cleaning} className="btn-secondary" type="button">
               <RefreshCw className={`h-4 w-4 ${scanning ? 'animate-spin' : ''}`} />
               {scanning ? t('Analyse...') : t('Analyser')}

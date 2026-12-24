@@ -26,6 +26,8 @@ NeoGet devient une suite de gestion, de diagnostic et de maintenance Windows, et
 - Le démarrage couvre aussi les entrées 32 bits (`WOW6432Node`).
 
 ### Corrigé
+- Un service désactivé était affiché « Manuel ».
+- Les textes de remplissage du firmware (« None », « Default string ») et les vitesses nulles ne sont plus présentés comme des valeurs.
 - L'application affiche une véritable icône à la place d'un carré bleu.
 - Les refus d'accès renvoyés par le service CIM sont reconnus comme tels, dans toutes les langues.
 - Les échecs de DISM (fichiers source introuvables) et de la réinitialisation TCP/IP (entrée protégée par Windows) sont expliqués.

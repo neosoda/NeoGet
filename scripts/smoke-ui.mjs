@@ -55,11 +55,26 @@ try {
       await page
         .waitForFunction(() => !document.querySelector('main .animate-spin'), null, { timeout: 90_000 })
         .catch(() => console.log('  (lecture encore en cours)'))
+      // Laisse finir les transitions d'apparition.
+      await page.waitForTimeout(700)
       const title = await page.locator('main h1').first().innerText()
       const name = `${String(i).padStart(2, '0')}-${j}`
       await page.screenshot({ path: join(output, `${name}.png`) })
       console.log(`OK  ${name} ${title}`)
     }
+  }
+  // Second passage en français, sur les pages reprises dans la documentation.
+  await page.evaluate(() => localStorage.setItem('neoget-lang', 'fr'))
+  await page.setViewportSize({ width: 1280, height: 800 })
+  await page.reload()
+  await page.waitForSelector('nav button')
+  for (const label of ['Sécurité', 'Réparation', 'Performances', 'Tableau de bord']) {
+    await page.locator('aside nav button', { hasText: label }).click()
+    await page.waitForFunction(() => !document.querySelector('main .animate-spin'), null, { timeout: 90_000 }).catch(() => {})
+    await page.waitForTimeout(700)
+    const name = `fr-${label.normalize('NFD').replace(/[^a-z]/gi, '').toLowerCase()}`
+    await page.screenshot({ path: join(output, `${name}.png`) })
+    console.log(`OK  ${name}`)
   }
   if (sections !== 10) problems.push(`10 sections attendues, ${sections} trouvées`)
 } catch (error) {

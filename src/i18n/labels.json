@@ -413,6 +413,7 @@
     "result",
     "severity",
     "start_mode",
-    "power_state"
+    "power_state",
+    "memory_type"
   ]
 }

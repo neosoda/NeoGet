@@ -1,3 +1,9 @@
+# Les fabricants laissent souvent un texte de remplissage dans le firmware.
+function Get-FirmwareText {
+    param($Value)
+    $text = Get-Text $Value
+    if ($text -match '^(none|not specified|unknown|default string|system serial number|to be filled by o\.?e\.?m\.?|0+)$') { $null } else { $text }
+}
 $hypervisor = Read-Part 'hypervisor' { [bool](Get-CimInstance Win32_ComputerSystem).HypervisorPresent }
 $processors = @(Read-Part 'processors' {
     Get-CimInstance Win32_Processor | ForEach-Object {
@@ -6,7 +12,7 @@ $processors = @(Read-Part 'processors' {
             cores = $_.NumberOfCores
             threads = $_.NumberOfLogicalProcessors
             max_clock_mhz = $_.MaxClockSpeed
-            socket = Get-Text $_.SocketDesignation
+            socket = Get-FirmwareText $_.SocketDesignation
             l2_cache_bytes = [int64]$_.L2CacheSize * 1024
             l3_cache_bytes = [int64]$_.L3CacheSize * 1024
             # Sous hyperviseur, Windows ne lit plus l'indicateur du firmware.
@@ -18,14 +24,14 @@ $modules = @(Read-Part 'memory_modules' {
     $types = @{ 20 = 'DDR'; 21 = 'DDR2'; 24 = 'DDR3'; 26 = 'DDR4'; 27 = 'LPDDR'; 28 = 'LPDDR2'; 29 = 'LPDDR3'; 30 = 'LPDDR4'; 34 = 'DDR5'; 35 = 'LPDDR5' }
     Get-CimInstance Win32_PhysicalMemory | ForEach-Object {
         [pscustomobject]@{
-            slot = Get-Text $_.DeviceLocator
+            slot = Get-FirmwareText $_.DeviceLocator
             capacity_bytes = [int64]$_.Capacity
             memory_type = Get-Mapped $_.SMBIOSMemoryType $types
-            speed_mts = $_.Speed
-            configured_mts = $_.ConfiguredClockSpeed
-            manufacturer = Get-Text $_.Manufacturer
-            part_number = Get-Text $_.PartNumber
-            serial_number = Get-Text $_.SerialNumber
+            speed_mts = $(if ($_.Speed -gt 0) { $_.Speed } else { $null })
+            configured_mts = $(if ($_.ConfiguredClockSpeed -gt 0) { $_.ConfiguredClockSpeed } else { $null })
+            manufacturer = Get-FirmwareText $_.Manufacturer
+            part_number = Get-FirmwareText $_.PartNumber
+            serial_number = Get-FirmwareText $_.SerialNumber
         }
     }
 })
@@ -33,19 +39,19 @@ $slots = Read-Part 'memory_slots' { (Get-CimInstance Win32_PhysicalMemoryArray |
 $board = Read-Part 'board' {
     $item = Get-CimInstance Win32_BaseBoard | Select-Object -First 1
     [pscustomobject]@{
-        manufacturer = Get-Text $item.Manufacturer
-        product = Get-Text $item.Product
-        version = Get-Text $item.Version
-        serial_number = Get-Text $item.SerialNumber
+        manufacturer = Get-FirmwareText $item.Manufacturer
+        product = Get-FirmwareText $item.Product
+        version = Get-FirmwareText $item.Version
+        serial_number = Get-FirmwareText $item.SerialNumber
     }
 }
 $bios = Read-Part 'bios' {
     $item = Get-CimInstance Win32_BIOS | Select-Object -First 1
     [pscustomobject]@{
-        manufacturer = Get-Text $item.Manufacturer
-        version = Get-Text $item.SMBIOSBIOSVersion
+        manufacturer = Get-FirmwareText $item.Manufacturer
+        version = Get-FirmwareText $item.SMBIOSBIOSVersion
         released_at = Format-Iso $item.ReleaseDate
-        serial_number = Get-Text $item.SerialNumber
+        serial_number = Get-FirmwareText $item.SerialNumber
     }
 }
 $graphics = @(Read-Part 'graphics' {

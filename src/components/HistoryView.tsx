@@ -99,13 +99,13 @@ export default function HistoryView() {
     <div className="space-y-5 pb-24">
       <div>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
+          <div className="min-w-0 flex-1">
             <h1 className="page-title">{t('Historique et réversibilité')}</h1>
             <p className="page-copy mt-2">
               {t('Reçus réels des nettoyages effectués et sauvegardes des modifications système. Une sauvegarde n’est restaurable que si son empreinte d’intégrité est valide.')}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 lg:shrink-0">
             <button onClick={load} disabled={loading} className="btn-secondary" type="button">
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               {t('Actualiser')}
@@ -151,7 +151,7 @@ export default function HistoryView() {
               key={entry.id}
               className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200/70 p-3 dark:border-white/10"
             >
-              <div className="min-w-0">
+              <div className="min-w-0 flex-1 basis-60">
                 <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{entry.label}</p>
                 <p className="text-xs font-semibold text-slate-500">
                   {formatDate(entry.created_at)} — {entry.items.length}{' '}{t('élément(s) — empreinte')}{' '}

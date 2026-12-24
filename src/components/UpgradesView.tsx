@@ -156,13 +156,13 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
 
       <div>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
+          <div className="min-w-0 flex-1">
             <h1 className="page-title">{t('Centre de mises à jour')}</h1>
             <p className="page-copy mt-2">
               {t('Scannez les paquets obsolètes, priorisez les versions disponibles et gardez le poste propre.')}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 lg:shrink-0">
             <button onClick={scanUpgrades} disabled={scanning || upgradingAll} className="btn-secondary" type="button">
               <RefreshCw className={`h-4 w-4 ${scanning ? 'animate-spin' : ''}`} />
               {scanning ? t('Recherche...') : t('Rechercher')}

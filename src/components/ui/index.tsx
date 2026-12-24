@@ -232,9 +232,11 @@ export function DataTable({
               className="input-field py-2 pl-9"
             />
           </div>
-          <span className="muted-text whitespace-nowrap text-sm tabular-nums">
-            {query ? t('{shown} sur {total}', { shown: visible.length, total: rows.length }) : rows.length}
-          </span>
+          {query && (
+            <span className="muted-text whitespace-nowrap text-sm tabular-nums">
+              {t('{shown} sur {total}', { shown: visible.length, total: rows.length })}
+            </span>
+          )}
         </div>
       )}
       <div className="overflow-x-auto">

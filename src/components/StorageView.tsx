@@ -165,13 +165,13 @@ export default function StorageView() {
     <div className="space-y-5 pb-24">
       <div>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
+          <div className="min-w-0 flex-1">
             <h1 className="page-title">{t('Analyse du stockage')}</h1>
             <p className="page-copy mt-2">
               {t('Occupation par dossier, gros fichiers, répartition par type et doublons. Les analyses sont en lecture seule, annulables et ne suivent jamais les points de jonction.')}
             </p>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 lg:shrink-0">
             <button onClick={() => runAnalysis(tab, path)} disabled={loading} className="btn-secondary" type="button">
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
               {t('Actualiser')}

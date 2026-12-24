@@ -130,7 +130,8 @@ export default function WindowsToolkitView({
     const q = query.trim().toLowerCase()
     const match = (value: string) => !q || value.toLowerCase().includes(q)
     return {
-      apps: windowsApps.filter(app => match(app.name) || match(app.publisher)),
+      // Les composants système, souvent nommés par un identifiant, passent après les applications.
+      apps: windowsApps.filter(app => match(app.name) || match(app.publisher)).sort((a, b) => Number(b.removable) - Number(a.removable)),
       startup: startupEntries.filter(entry => match(entry.name) || match(entry.command)),
       tasks: scheduledTasks.filter(task => match(task.task_name) || match(task.task_path)),
       services: services.filter(
@@ -374,7 +375,7 @@ export default function WindowsToolkitView({
                 className="rounded-lg border border-slate-200/70 p-3 dark:border-white/10"
               >
                 <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1 basis-80">
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="text-sm font-extrabold text-slate-950 dark:text-white">
                         {service.display_name || service.name}
@@ -385,11 +386,11 @@ export default function WindowsToolkitView({
                           {t('Protégé')}
                         </span>
                       )}
-                      <span className={service.state === 'Running' ? 'badge-success' : 'badge-warning'}>
+                      <span className={service.state === 'Running' ? 'badge-success' : 'badge-neutral'}>
                         {valueLabel(service.state.toLowerCase())}
                       </span>
-                      <span className="badge-warning">
-                        {service.start_mode === 'auto' ? t('Automatique') : t('Manuel')}
+                      <span className="badge-neutral">
+                        {valueLabel(service.start_mode)}
                       </span>
                     </div>
                     <p className="truncate font-mono text-[11px] text-slate-500">{service.name}</p>
@@ -450,7 +451,7 @@ export default function WindowsToolkitView({
                 key={app.package_full_name}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200/70 p-3 dark:border-white/10"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1 basis-60">
                   <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{app.name}</p>
                   <p className="truncate text-xs font-semibold text-slate-500">
                     {app.publisher} — {app.version}
@@ -481,7 +482,7 @@ export default function WindowsToolkitView({
                     </button>
                   )
                 ) : (
-                  <span className="badge-warning">{t('Composant système')}</span>
+                  <span className="badge-neutral">{t('Composant système')}</span>
                 )}
               </div>
             ))}
@@ -500,7 +501,7 @@ export default function WindowsToolkitView({
                 key={entry.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200/70 p-3 dark:border-white/10"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1 basis-60">
                   <div className="flex flex-wrap items-center gap-2">
                     <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{entry.name}</p>
                     {entry.invalid && (
@@ -549,11 +550,11 @@ export default function WindowsToolkitView({
                 key={task.id}
                 className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200/70 p-3 dark:border-white/10"
               >
-                <div className="min-w-0">
+                <div className="min-w-0 flex-1 basis-60">
                   <p className="truncate text-sm font-bold text-slate-900 dark:text-white">
                     {task.task_name}
                   </p>
-                  <p className="truncate font-mono text-[11px] text-slate-500">{task.task_path}</p>
+                  {task.task_path !== '\\' && <p className="truncate font-mono text-[11px] text-slate-500">{task.task_path}</p>}
                   <p className="text-[11px] font-semibold text-slate-500">{valueLabel(task.state.toLowerCase())}{task.runs_at_startup ? ` — ${t('au démarrage ou à l’ouverture de session')}` : ''}{task.action ? ` — ${task.action}` : ''}</p>
                 </div>
                 <button
