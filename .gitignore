@@ -43,7 +43,6 @@ Thumbs.db
 .DS_Store
 *.tmp
 
-# Keep releases/
-!releases/
-releases/*.exe.backup
+# Binaires : publiés dans les releases GitHub, jamais dans le dépôt
+/releases/
 /NeoGet.exe
