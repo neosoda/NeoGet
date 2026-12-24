@@ -1,0 +1,37 @@
+{
+  "version": 2,
+  "id": "2026-12-24T12-06-49-430Z-test",
+  "specId": "neoget-v2-hardening-and-toolkit",
+  "taskId": "T-002",
+  "requirements": [
+    "FR-001 FR-002"
+  ],
+  "acceptance": [
+    "AC-001 AC-002"
+  ],
+  "check": "test",
+  "command": [
+    "C:\\Program Files\\nodejs\\node.exe",
+    "C:\\Program Files\\nodejs\\node_modules\\npm\\bin\\npm-cli.js",
+    "run",
+    "test"
+  ],
+  "cwd": "A:\\PROJETS\\NeoGet",
+  "packageManager": {
+    "name": "npm",
+    "resolvedVersion": "11.21.3",
+    "via": "fallback"
+  },
+  "status": "passed",
+  "startedAt": "2026-12-24T12:06:49.165Z",
+  "finishedAt": "2026-12-24T12:06:49.430Z",
+  "durationMs": 265,
+  "exitCode": 0,
+  "output": "\n> neoget@2.4.0 test\n> node --test tests/*.test.mjs\n\n✔ late queue and running events cannot overwrite a completed operation (0.3739ms)\n✔ events for different operations remain separate (0.0591ms)\nℹ tests 2\nℹ suites 0\nℹ pass 2\nℹ fail 0\nℹ cancelled 0\nℹ skipped 0\nℹ todo 0\nℹ duration_ms 67.8624\n",
+  "projectFingerprint": "033e41f32ae0c81aeb005d9d51168926382227c65d68b4cd8448c142b482104e",
+  "provenance": "sentinel-engine",
+  "integrity": {
+    "algorithm": "hmac-sha256",
+    "tag": "6ba829fd0658d733e90a47bc0db51ab706483861f2d60c1c3ac683e034f19d35"
+  }
+}

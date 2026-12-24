@@ -78,12 +78,7 @@ pub fn run() {
             .open(hook_log_path.join("NeoGet.log"))
         {
             use std::io::Write;
-            let _ = writeln!(
-                f,
-                "[{}][neoget][ERROR] {}",
-                chrono::Local::now().format("%Y-%m-%d][%H:%M:%S"),
-                msg
-            );
+            let _ = writeln!(f, "[{}][neoget][ERROR] {}", crate::util::now_iso(), msg);
         }
     }));
 
@@ -178,7 +173,7 @@ pub fn run() {
             let _ = writeln!(
                 f,
                 "[{}][neoget][ERROR] Échec du démarrage de NeoGet : {}",
-                chrono::Local::now().format("%Y-%m-%d][%H:%M:%S"),
+                crate::util::now_iso(),
                 err
             );
         }
