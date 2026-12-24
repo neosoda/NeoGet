@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "source": ".sentinel-sdd",
+  "sourceVersion": "0.2.0",
+  "sourceDigest": "224aab443ab2e5b4a56cf20ab936eaddc246ec3729e85144c6f49bb02d3be3ed",
+  "migratedAt": "2026-12-24T14:10:17.477Z",
+  "backup": "neoget-20261224141017-7f9eec"
+}
