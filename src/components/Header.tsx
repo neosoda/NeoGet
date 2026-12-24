@@ -1,96 +1,58 @@
-import { motion } from 'framer-motion'
-import { Command, Download, Moon, Search, ShieldCheck, Sun, Upload } from 'lucide-react'
+import { Download, Moon, Search, Sun, Upload } from 'lucide-react'
+import { t } from '../i18n'
+import type { NavSection, ViewId } from '../navigation'
 
 interface HeaderProps {
+  section: NavSection
+  view: ViewId
+  onNavigate: (view: ViewId) => void
   darkMode: boolean
   onToggleTheme: () => void
-  onExport?: () => void
-  onImport?: () => void
-  onOpenCommand?: () => void
-  activeTitle?: string
-  activeDescription?: string
-  isAdmin?: boolean
+  onOpenCommand: () => void
+  /** Import et export du panier, utiles seulement dans la section Logiciels. */
+  cartActions?: { onExport: () => void; onImport: () => void }
 }
 
-export default function Header({
-  darkMode,
-  onToggleTheme,
-  onExport,
-  onImport,
-  onOpenCommand,
-  activeTitle = 'Tableau de bord',
-  activeDescription = 'Pilotez vos installations Windows avec WinGet.',
-  isAdmin = false
-}: HeaderProps) {
+export default function Header({ section, view, onNavigate, darkMode, onToggleTheme, onOpenCommand, cartActions }: HeaderProps) {
   return (
-    <header className="sticky top-0 z-30 border-b border-slate-200/70 bg-light-bg/[0.78] px-4 py-3 backdrop-blur-2xl dark:border-white/10 dark:bg-dark-bg/[0.72] sm:px-6">
-      <div className="mx-auto flex max-w-[1500px] items-center gap-4">
-        <motion.div
-          key={activeTitle}
-          initial={{ opacity: 0, y: -4 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="min-w-0 flex-1"
-        >
-          <div className="flex items-center gap-2">
-            <h1 className="truncate font-heading text-lg font-extrabold text-slate-950 dark:text-white sm:text-xl">
-              {activeTitle}
-            </h1>
-            <span className="hidden items-center gap-1 rounded-md border border-success/20 bg-success/10 px-2 py-1 text-[11px] font-bold text-emerald-700 dark:text-success md:inline-flex">
-              <ShieldCheck className="h-3.5 w-3.5" />
-              {isAdmin ? 'Mode admin' : 'Standard'}
-            </span>
-          </div>
-          <p className="hidden truncate text-xs font-medium text-slate-500 dark:text-slate-400 sm:block">
-            {activeDescription}
-          </p>
-        </motion.div>
-
-        <button
-          onClick={onOpenCommand}
-          className="hidden min-w-[280px] items-center justify-between rounded-lg border border-slate-200 bg-white/70 px-3 py-2 text-left text-sm font-semibold text-slate-500 shadow-xs transition hover:bg-white dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-400 dark:hover:bg-white/[0.085] lg:flex"
-          type="button"
-        >
-          <span className="flex items-center gap-2">
-            <Search className="h-4 w-4" />
-            Palette de commandes
-          </span>
-          <span className="flex items-center gap-1">
-            <Command className="h-3.5 w-3.5" />
-            <kbd className="command-key">K</kbd>
-          </span>
+    <header className="z-30 flex h-14 shrink-0 items-center gap-4 border-b border-slate-200 bg-white px-4 dark:border-white/10 dark:bg-graphite sm:px-6 lg:px-8">
+      <nav aria-label={t(section.title)} className="flex h-full min-w-0 flex-1 gap-5 overflow-x-auto">
+        {section.views.length > 1 &&
+          section.views.map(item => (
+            <button
+              key={item.id}
+              onClick={() => onNavigate(item.id)}
+              aria-current={item.id === view ? 'page' : undefined}
+              type="button"
+              className={`h-full shrink-0 border-b-2 px-0.5 text-sm transition-colors ${
+                item.id === view
+                  ? 'border-accent-dark font-semibold text-slate-950 dark:border-accent dark:text-white'
+                  : 'border-transparent font-medium text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white'
+              }`}
+            >
+              {t(item.title)}
+            </button>
+          ))}
+      </nav>
+      <div className="flex shrink-0 items-center gap-2">
+        <button onClick={onOpenCommand} className="btn-secondary px-3 py-1.5 font-medium" type="button">
+          <Search className="h-4 w-4" aria-hidden />
+          <span className="max-md:sr-only">{t('Rechercher')}</span>
+          <kbd className="command-key max-md:hidden">Ctrl K</kbd>
         </button>
-
-        <div className="flex items-center gap-2">
-          {onExport && (
-            <button
-              onClick={onExport}
-              className="icon-button"
-              title="Exporter le panier"
-              type="button"
-            >
-              <Download className="h-4 w-4" />
+        {cartActions && (
+          <>
+            <button onClick={cartActions.onExport} className="icon-button" title={t('Exporter le panier')} aria-label={t('Exporter le panier')} type="button">
+              <Download className="h-4 w-4" aria-hidden />
             </button>
-          )}
-          {onImport && (
-            <button
-              onClick={onImport}
-              className="icon-button"
-              title="Importer une configuration"
-              type="button"
-            >
-              <Upload className="h-4 w-4" />
+            <button onClick={cartActions.onImport} className="icon-button" title={t('Importer une configuration')} aria-label={t('Importer une configuration')} type="button">
+              <Upload className="h-4 w-4" aria-hidden />
             </button>
-          )}
-          <button
-            onClick={onToggleTheme}
-            className="icon-button"
-            aria-label="Changer de thème"
-            title="Changer de thème"
-            type="button"
-          >
-            {darkMode ? <Sun className="h-4 w-4 text-warning" /> : <Moon className="h-4 w-4" />}
-          </button>
-        </div>
+          </>
+        )}
+        <button onClick={onToggleTheme} className="icon-button" title={t('Changer de thème')} aria-label={t('Changer de thème')} type="button">
+          {darkMode ? <Sun className="h-4 w-4" aria-hidden /> : <Moon className="h-4 w-4" aria-hidden />}
+        </button>
       </div>
     </header>
   )

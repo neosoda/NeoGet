@@ -824,7 +824,7 @@ pub async fn create_restore_point(description: String) -> Result<String, String>
         label.replace('\'', "''")
     );
 
-    crate::commands::run_powershell_action(
+    crate::exec::run_powershell_action(
         &script,
         std::time::Duration::from_secs(5 * 60),
         "la création du point de restauration",

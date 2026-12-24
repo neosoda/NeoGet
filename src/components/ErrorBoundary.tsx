@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { Component, ErrorInfo, ReactNode } from "react"
 import { AlertTriangle, RefreshCw } from "lucide-react"
 
@@ -33,8 +34,8 @@ export default class ErrorBoundary extends Component<Props, State> {
               <AlertTriangle className="h-6 w-6" />
             </div>
             <div>
-              <h2 className="font-heading text-xl font-extrabold text-slate-950 dark:text-white">Erreur de rendu</h2>
-              <p className="mt-1 text-xs font-black uppercase tracking-[0.14em] text-slate-500">NeoGet Error Boundary</p>
+              <h2 className="font-heading text-xl font-extrabold text-slate-950 dark:text-white">{t('Erreur de rendu')}</h2>
+              <p className="mt-1 text-xs font-black uppercase tracking-[0.14em] text-slate-500">NeoGet</p>
             </div>
           </div>
 
@@ -51,14 +52,14 @@ export default class ErrorBoundary extends Component<Props, State> {
               type="button"
             >
               <RefreshCw className="h-4 w-4" />
-              Réinitialiser le composant
+              {t('Réinitialiser le composant')}
             </button>
             <button
               onClick={() => window.location.reload()}
               className="btn-secondary"
               type="button"
             >
-              Recharger la page
+              {t('Recharger la page')}
             </button>
           </div>
         </div>

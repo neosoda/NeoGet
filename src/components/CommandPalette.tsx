@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import { Activity, Download, Gauge, Search, ShieldAlert, Sparkles, Sun, Terminal, Trash2, Upload } from 'lucide-react'
+import { Download, Search, ShieldAlert, Sparkles, Sun, Terminal, Trash2, Upload } from 'lucide-react'
 import softwareData from '../../software.json'
+import { t, useLang } from '../i18n'
+import { sections, type ViewId } from '../navigation'
 
 interface CommandPaletteProps {
   isOpen: boolean
   onClose: () => void
   onAction: (actionKey: string) => void
+  onNavigate: (view: ViewId) => void
   onAddToCart: (id: string, name: string) => void
 }
 
@@ -16,25 +19,34 @@ interface PaletteAction {
   description: string
   icon: ReactNode
   actionKey: string
-  category: 'Actions' | 'Logiciels'
+  category: string
+  view?: ViewId
   packageId?: string
   packageName?: string
 }
 
-export default function CommandPalette({ isOpen, onClose, onAction, onAddToCart }: CommandPaletteProps) {
+export default function CommandPalette({ isOpen, onClose, onAction, onNavigate, onAddToCart }: CommandPaletteProps) {
   const [query, setQuery] = useState('')
   const [selectedIndex, setSelectedIndex] = useState(0)
   const inputRef = useRef<HTMLInputElement | null>(null)
 
+  const lang = useLang()
   const actions: PaletteAction[] = useMemo(() => [
-    { id: 'diag', title: 'Lancer le diagnostic', description: 'Analyser la RAM, les disques et WinGet', icon: <Activity className="h-4 w-4" />, actionKey: 'diag', category: 'Actions' },
-    { id: 'fix', title: 'Réparer WinGet', description: 'Réinitialiser les index et sources locales', icon: <ShieldAlert className="h-4 w-4" />, actionKey: 'fix', category: 'Actions' },
-    { id: 'toolkit', title: 'Ouvrir le Toolkit Windows', description: 'Optimisations, nettoyage et démarrage', icon: <Gauge className="h-4 w-4" />, actionKey: 'toolkit', category: 'Actions' },
-    { id: 'export', title: 'Exporter la configuration', description: 'Sauvegarder le panier dans un fichier JSON', icon: <Upload className="h-4 w-4" />, actionKey: 'export', category: 'Actions' },
-    { id: 'import', title: 'Importer une configuration', description: 'Charger une liste de logiciels existante', icon: <Download className="h-4 w-4" />, actionKey: 'import', category: 'Actions' },
-    { id: 'clear', title: 'Vider le panier', description: 'Retirer tous les logiciels sélectionnés', icon: <Trash2 className="h-4 w-4" />, actionKey: 'clear', category: 'Actions' },
-    { id: 'theme', title: 'Basculer le thème', description: 'Alterner entre clair et sombre', icon: <Sun className="h-4 w-4" />, actionKey: 'theme', category: 'Actions' }
-  ], [])
+    ...sections.flatMap(section => section.views.map(view => ({
+      id: view.id,
+      title: t(view.title),
+      description: t(section.title),
+      icon: <section.icon className="h-4 w-4" />,
+      actionKey: 'navigate',
+      category: t('Pages'),
+      view: view.id
+    }))),
+    { id: 'fix', title: t('Réparer WinGet'), description: t('Réinitialiser les index et sources locales'), icon: <ShieldAlert className="h-4 w-4" />, actionKey: 'fix', category: t('Actions') },
+    { id: 'export', title: t('Exporter la configuration'), description: t('Sauvegarder le panier dans un fichier JSON'), icon: <Upload className="h-4 w-4" />, actionKey: 'export', category: t('Actions') },
+    { id: 'import', title: t('Importer une configuration'), description: t('Charger une liste de logiciels existante'), icon: <Download className="h-4 w-4" />, actionKey: 'import', category: t('Actions') },
+    { id: 'clear', title: t('Vider le panier'), description: t('Retirer tous les logiciels sélectionnés'), icon: <Trash2 className="h-4 w-4" />, actionKey: 'clear', category: t('Actions') },
+    { id: 'theme', title: t('Basculer le thème'), description: t('Alterner entre clair et sombre'), icon: <Sun className="h-4 w-4" />, actionKey: 'theme', category: t('Actions') }
+  ], [lang])
 
   const apps: PaletteAction[] = useMemo(() => {
     const list: PaletteAction[] = []
@@ -43,17 +55,17 @@ export default function CommandPalette({ isOpen, onClose, onAction, onAddToCart 
         list.push({
           id: app.package,
           title: app.name,
-          description: `Ajouter au panier depuis ${cat.name}`,
+          description: t('Ajouter au panier depuis {name}', { name: cat.name }),
           icon: <Sparkles className="h-4 w-4" />,
           actionKey: 'add',
-          category: 'Logiciels',
+          category: t('Logiciels'),
           packageId: app.package,
           packageName: app.name
         })
       })
     })
     return list
-  }, [])
+  }, [lang])
 
   const filteredItems = useMemo(() => {
     const normalizedQuery = query.trim().toLowerCase()
@@ -103,7 +115,9 @@ export default function CommandPalette({ isOpen, onClose, onAction, onAddToCart 
   }, [filteredItems, isOpen, onClose, selectedIndex])
 
   const triggerAction = (item: PaletteAction) => {
-    if (item.actionKey === 'add' && item.packageId && item.packageName) {
+    if (item.view) {
+      onNavigate(item.view)
+    } else if (item.actionKey === 'add' && item.packageId && item.packageName) {
       onAddToCart(item.packageId, item.packageName)
     } else {
       onAction(item.actionKey)
@@ -137,7 +151,7 @@ export default function CommandPalette({ isOpen, onClose, onAction, onAddToCart 
                 <input
                   ref={inputRef}
                   type="text"
-                  placeholder="Rechercher une action, un logiciel, un package ID..."
+                  placeholder={t('Rechercher une action, un logiciel, un package ID...')}
                   value={query}
                   onChange={e => setQuery(e.target.value)}
                   className="w-full border-none bg-transparent py-4 text-sm font-semibold text-white outline-none placeholder:text-slate-500"
@@ -190,14 +204,14 @@ export default function CommandPalette({ isOpen, onClose, onAction, onAddToCart 
                   </div>
                 ) : (
                   <div className="py-12 text-center">
-                    <p className="text-sm font-semibold text-slate-400">Aucun résultat pour cette recherche.</p>
+                    <p className="text-sm font-semibold text-slate-400">{t('Aucun résultat pour cette recherche.')}</p>
                   </div>
                 )}
               </div>
 
               <div className="flex items-center justify-between border-t border-white/10 bg-white/[0.035] px-4 py-3 text-[10px] font-black uppercase tracking-[0.14em] text-slate-500">
-                <span>↑↓ Naviguer • Entrée sélectionner</span>
-                <span>NeoGet Commands</span>
+                <span>{t('↑↓ Naviguer • Entrée sélectionner')}</span>
+                <span>NeoGet</span>
               </div>
             </motion.div>
           </div>

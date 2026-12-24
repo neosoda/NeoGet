@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { PackageCheck, Trash2, X, Zap } from 'lucide-react'
 import { CartItem } from '../types'
+import { t } from '../i18n'
 
 interface CartDrawerProps {
   items: CartItem[]
@@ -27,9 +28,9 @@ export default function CartDrawer({ items, onRemove, onClear, onInstall }: Cart
           </div>
 
           <div className="hidden min-w-[120px] sm:block">
-            <h4 className="text-sm font-extrabold">Panier prêt</h4>
+            <h4 className="text-sm font-extrabold">{t('Panier prêt')}</h4>
             <p className="text-xs font-semibold text-slate-500">
-              {items.length} logiciel{items.length > 1 ? 's' : ''}
+              {items.length}{' '}{t('logiciel')}{items.length > 1 ? 's' : ''}
             </p>
           </div>
 
@@ -43,7 +44,7 @@ export default function CartDrawer({ items, onRemove, onClear, onInstall }: Cart
                 <button
                   onClick={() => onRemove(item.id)}
                   className="rounded-md p-0.5 text-slate-500 transition hover:bg-white/10 hover:text-error"
-                  title={`Retirer ${item.name}`}
+                  title={t('Retirer {name}', { name: item.name })}
                   type="button"
                 >
                   <X className="h-3.5 w-3.5" />
@@ -56,7 +57,7 @@ export default function CartDrawer({ items, onRemove, onClear, onInstall }: Cart
             <button
               onClick={onClear}
               className="icon-button border-white/10 bg-white/[0.055] text-slate-400 hover:bg-white/[0.09] hover:text-error"
-              title="Vider le panier"
+              title={t('Vider le panier')}
               type="button"
             >
               <Trash2 className="h-4 w-4" />
@@ -67,7 +68,7 @@ export default function CartDrawer({ items, onRemove, onClear, onInstall }: Cart
               type="button"
             >
               <Zap className="h-4 w-4" />
-              <span className="hidden sm:inline">Installer</span>
+              <span className="hidden sm:inline">{t('Installer')}</span>
             </button>
           </div>
         </div>

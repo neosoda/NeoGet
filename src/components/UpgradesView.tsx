@@ -4,6 +4,7 @@ import { AlertCircle, ArrowRight, CheckCircle2, Download, RefreshCw, ShieldAlert
 import { invoke } from '@tauri-apps/api/core'
 import { CartItem, UpgradeResult } from '../types'
 import { useSystemStatus } from '../hooks/useSystemStatus'
+import { errorText, t } from '../i18n'
 
 interface UpgradesViewProps {
   loading: Set<string>
@@ -22,15 +23,15 @@ function normalizeUpgradeResult(app: Partial<UpgradeResult> | null | undefined):
   return {
     name: name || id,
     id: id || name,
-    version: String(app.version ?? '').trim() || 'Inconnue',
-    available: String(app.available ?? '').trim() || 'Inconnue',
+    version: String(app.version ?? '').trim() || t('Inconnue'),
+    available: String(app.available ?? '').trim() || t('Inconnue'),
     source: String(app.source ?? '').trim()
   }
 }
 
 const formatVersion = (ver?: string) => {
   if (!ver || ver === 'Unknown' || ver === 'Inconnue' || ver === 'unknown') {
-    return 'Inconnue'
+    return t('Inconnue')
   }
   return ver.startsWith('v') || ver.startsWith('V') ? ver : `v${ver}`
 }
@@ -67,7 +68,7 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
       }
     } catch (e) {
       console.error(e)
-      if (request === scanId.current) setError(`Impossible de charger les mises à jour : ${e}`)
+      if (request === scanId.current) setError(t('Impossible de charger les mises à jour : {e}', { e: errorText(e) }))
     } finally {
       if (request === scanId.current) setScanning(false)
     }
@@ -91,7 +92,7 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
       await onUpgrade(id, name)
     } catch (e) {
       console.error(e)
-      alert(`Erreur lors de la mise à jour de ${name} : ${e}`)
+      alert(t('Erreur lors de la mise à jour de {name} : {e}', { name, e: errorText(e) }))
     } finally {
       setLocalLoading(prev => {
         const next = new Set(prev)
@@ -103,7 +104,7 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
 
   const handleUpgradeAll = async () => {
     if (upgrades.length === 0 || upgradingAll || activeUpdates > 0) return
-    const confirmed = confirm(`Voulez-vous lancer la mise à jour de ${upgrades.length} logiciels ?`)
+    const confirmed = confirm(t('Voulez-vous lancer la mise à jour de {length} logiciels ?', { length: upgrades.length }))
     if (!confirmed) return
 
     setUpgradingAll(true)
@@ -113,7 +114,7 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
       await onUpgradeBatch(items)
     } catch (e) {
       console.error('[UpgradesView] Échec du batch :', e)
-      setError(`Impossible de démarrer la mise à jour groupée : ${e}`)
+      setError(t('Impossible de démarrer la mise à jour groupée : {e}', { e: errorText(e) }))
     } finally {
       setUpgradingAll(false)
     }
@@ -135,9 +136,9 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
             <div className="flex items-center gap-3">
               <ShieldAlert className="h-5 w-5 shrink-0 text-amber-500" />
               <div>
-                <p className="text-sm font-bold">Privilèges Administrateur recommandés</p>
+                <p className="text-sm font-bold">{t('Privilèges Administrateur recommandés')}</p>
                 <p className="text-xs text-amber-600/80 dark:text-amber-400/80">
-                  Certains logiciels (ex: MEGAsync, Battle.net) exigent les droits administrateur pour être mis à jour.
+                  {t('Certains logiciels (ex: MEGAsync, Battle.net) exigent les droits administrateur pour être mis à jour.')}
                 </p>
               </div>
             </div>
@@ -147,29 +148,29 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
               type="button"
             >
               <ShieldAlert className="h-4 w-4" />
-              Relancer en Administrateur
+              {t('Relancer en Administrateur')}
             </button>
           </div>
         </div>
       )}
 
-      <div className="surface-strong p-5">
+      <div>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <h2 className="page-title">Centre de mises à jour</h2>
+            <h1 className="page-title">{t('Centre de mises à jour')}</h1>
             <p className="page-copy mt-2">
-              Scannez les paquets obsolètes, priorisez les versions disponibles et gardez le poste propre.
+              {t('Scannez les paquets obsolètes, priorisez les versions disponibles et gardez le poste propre.')}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button onClick={scanUpgrades} disabled={scanning || upgradingAll} className="btn-secondary" type="button">
               <RefreshCw className={`h-4 w-4 ${scanning ? 'animate-spin' : ''}`} />
-              {scanning ? 'Recherche...' : 'Rechercher'}
+              {scanning ? t('Recherche...') : t('Rechercher')}
             </button>
             {upgrades.length > 0 && (
               <button onClick={handleUpgradeAll} disabled={scanning || upgradingAll || activeUpdates > 0} className="btn-accent" type="button">
                 <Download className="h-4 w-4" />
-                {upgradingAll || activeUpdates > 0 ? 'Mise à jour en cours' : `Tout mettre à jour (${upgrades.length})`}
+                {upgradingAll || activeUpdates > 0 ? t('Mise à jour en cours') : t('Tout mettre à jour ({length})', { length: upgrades.length })}
               </button>
             )}
           </div>
@@ -178,15 +179,15 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           <div className="rounded-lg border border-slate-200/70 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
             <p className="text-2xl font-extrabold text-slate-950 dark:text-white">{upgrades.length}</p>
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">mises à jour</p>
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{t('mises à jour')}</p>
           </div>
           <div className="rounded-lg border border-slate-200/70 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
             <p className="text-2xl font-extrabold text-slate-950 dark:text-white">{activeUpdates}</p>
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">en cours</p>
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{t('en cours')}</p>
           </div>
           <div className="rounded-lg border border-success/20 bg-success/10 p-3">
             <p className="text-2xl font-extrabold text-emerald-700 dark:text-success">WinGet</p>
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-emerald-700/80 dark:text-success/80">source</p>
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-emerald-700/80 dark:text-success/80">{t('source')}</p>
           </div>
         </div>
       </div>
@@ -210,8 +211,8 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
             className="surface-soft flex min-h-[360px] flex-col items-center justify-center p-8 text-center"
           >
             <div className="h-14 w-14 rounded-full border-4 border-accent/20 border-t-accent animate-spin" />
-            <h3 className="mt-5 font-heading text-lg font-extrabold text-slate-950 dark:text-white">Analyse en cours</h3>
-            <p className="mt-1 text-sm font-medium text-slate-500">Lecture des paquets installés et des versions disponibles.</p>
+            <h3 className="mt-5 font-heading text-lg font-extrabold text-slate-950 dark:text-white">{t('Analyse en cours')}</h3>
+            <p className="mt-1 text-sm font-medium text-slate-500">{t('Lecture des paquets installés et des versions disponibles.')}</p>
           </motion.div>
         ) : upgrades.length > 0 ? (
           <motion.div
@@ -222,10 +223,10 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
             className="surface-strong overflow-hidden"
           >
             <div className="grid grid-cols-[minmax(0,1fr)_160px_160px_150px] gap-4 border-b border-slate-200/70 px-4 py-3 text-xs font-black uppercase tracking-[0.14em] text-slate-500 dark:border-white/10 max-lg:hidden">
-              <span>Logiciel</span>
-              <span>Version actuelle</span>
-              <span>Disponible</span>
-              <span className="text-right">Action</span>
+              <span>{t('Logiciel')}</span>
+              <span>{t('Version actuelle')}</span>
+              <span>{t('Disponible')}</span>
+              <span className="text-right">{t('Action')}</span>
             </div>
             <div className="divide-y divide-slate-200/70 dark:divide-white/10">
               {upgrades.map((app, idx) => {
@@ -235,7 +236,7 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
                     <div className="min-w-0">
                       <h3 className="truncate text-sm font-extrabold text-slate-950 dark:text-white">{app.name}</h3>
                       <p className="mt-1 truncate font-mono text-xs font-semibold text-slate-500">{app.id}</p>
-                      <p className="mt-1 text-xs font-medium text-slate-500">Source : {app.source || 'WinGet'}</p>
+                      <p className="mt-1 text-xs font-medium text-slate-500">{t('Source :')}{' '}{app.source || 'WinGet'}</p>
                     </div>
                     <div className="flex items-center gap-2 font-mono text-xs font-bold text-slate-500">
                       <span className="rounded-md bg-slate-100 px-2 py-1 dark:bg-white/[0.055]">{formatVersion(app.version)}</span>
@@ -255,7 +256,7 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
                       ) : (
                         <Download className="h-3.5 w-3.5" />
                       )}
-                      {isUpgrading ? 'Mise à jour...' : 'Mettre à jour'}
+                      {isUpgrading ? t('Mise à jour...') : t('Mettre à jour')}
                     </button>
                   </div>
                 )
@@ -273,9 +274,9 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
             <div className="flex h-14 w-14 items-center justify-center rounded-lg border border-success/20 bg-success/10 text-success">
               <CheckCircle2 className="h-8 w-8" />
             </div>
-            <h3 className="mt-5 font-heading text-lg font-extrabold text-slate-950 dark:text-white">Tout est à jour</h3>
+            <h3 className="mt-5 font-heading text-lg font-extrabold text-slate-950 dark:text-white">{t('Tout est à jour')}</h3>
             <p className="mt-1 max-w-md text-sm leading-6 text-slate-500">
-              Aucun logiciel obsolète détecté. Votre environnement peut respirer.
+              {t('Aucun logiciel obsolète détecté. Votre environnement peut respirer.')}
             </p>
           </motion.div>
         ) : (
@@ -289,9 +290,9 @@ export default function UpgradesView({ loading, onUpgrade, onUpgradeBatch }: Upg
             <div className="flex h-14 w-14 items-center justify-center rounded-lg border border-primary/20 bg-primary/10 text-primary">
               <Sparkles className="h-8 w-8" />
             </div>
-            <h3 className="mt-5 font-heading text-lg font-extrabold text-slate-950 dark:text-white">Prêt à scanner</h3>
+            <h3 className="mt-5 font-heading text-lg font-extrabold text-slate-950 dark:text-white">{t('Prêt à scanner')}</h3>
             <p className="mt-1 max-w-md text-sm leading-6 text-slate-500">
-              Lancez une recherche pour voir les paquets qui peuvent être mis à jour.
+              {t('Lancez une recherche pour voir les paquets qui peuvent être mis à jour.')}
             </p>
           </motion.div>
         )}

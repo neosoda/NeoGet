@@ -142,9 +142,9 @@ export default {
         },
       },
       fontFamily: {
-        heading: '"Plus Jakarta Sans", "Outfit", -apple-system, BlinkMacSystemFont, sans-serif',
-        body: '"Inter", "Work Sans", -apple-system, BlinkMacSystemFont, sans-serif',
-        mono: '"Fira Code", "Source Code Pro", monospace',
+        heading: "'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif",
+        body: "'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif",
+        mono: "'Cascadia Mono', Consolas, monospace",
       },
       boxShadow: {
         soft: '0 18px 60px rgba(7, 16, 20, 0.12)',

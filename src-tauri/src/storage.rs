@@ -6,7 +6,7 @@
 
 use crate::cleanup::engine::{build_receipt, CancelFlag, RuleResult};
 use crate::cleanup::safety;
-use crate::commands::run_powershell_json;
+use crate::exec::run_powershell_json;
 use crate::journal;
 use crate::util;
 use serde::{Deserialize, Serialize};

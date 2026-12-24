@@ -4,6 +4,7 @@ import { invoke } from '@tauri-apps/api/core'
 import type { BackupEntry, CleanupReceipt } from '../types'
 import { formatBytes, formatDate } from '../utils/format'
 import { showToast } from './ToastContainer'
+import { errorText, t } from '../i18n'
 
 export default function HistoryView() {
   const [receipts, setReceipts] = useState<CleanupReceipt[]>([])
@@ -23,7 +24,7 @@ export default function HistoryView() {
       setBackups(backupList)
     } catch (e) {
       console.error(e)
-      showToast(`Lecture de l'historique impossible : ${e}`, 'error')
+      showToast(t('Lecture de l\'historique impossible : {e}', { e: errorText(e) }), 'error')
     } finally {
       setLoading(false)
     }
@@ -41,7 +42,7 @@ export default function HistoryView() {
       await load()
     } catch (e) {
       console.error(e)
-      showToast(`Restauration refusée : ${e}`, 'error')
+      showToast(t('Restauration refusée : {e}', { e: errorText(e) }), 'error')
     } finally {
       setBusyId(null)
     }
@@ -50,17 +51,17 @@ export default function HistoryView() {
   const handleRestoreAll = async () => {
     const pending = backups.filter(entry => entry.restorable && !entry.restored_at).map(entry => entry.id)
     if (pending.length === 0) {
-      showToast('Aucune sauvegarde à restaurer.', 'info')
+      showToast(t('Aucune sauvegarde à restaurer.'), 'info')
       return
     }
     setBusyId('all')
     try {
       const messages = await invoke<string[]>('backup_restore_many', { ids: pending })
-      showToast(`${messages.length} sauvegarde(s) restaurée(s).`, 'success')
+      showToast(t('{length} sauvegarde(s) restaurée(s).', { length: messages.length }), 'success')
       await load()
     } catch (e) {
       console.error(e)
-      showToast(`Restauration groupée incomplète : ${e}`, 'error')
+      showToast(t('Restauration groupée incomplète : {e}', { e: errorText(e) }), 'error')
       await load()
     } finally {
       setBusyId(null)
@@ -71,10 +72,10 @@ export default function HistoryView() {
     setBusyId(id)
     try {
       await invoke('backup_delete', { id })
-      showToast('Sauvegarde retirée de l’historique.', 'info')
+      showToast(t('Sauvegarde retirée de l’historique.'), 'info')
       await load()
     } catch (e) {
-      showToast(`Suppression impossible : ${e}`, 'error')
+      showToast(t('Suppression impossible : {e}', { e: errorText(e) }), 'error')
     } finally {
       setBusyId(null)
     }
@@ -88,7 +89,7 @@ export default function HistoryView() {
       })
       showToast(message, 'success')
     } catch (e) {
-      showToast(`Point de restauration non créé : ${e}`, 'error')
+      showToast(t('Point de restauration non créé : {e}', { e: errorText(e) }), 'error')
     } finally {
       setBusyId(null)
     }
@@ -96,19 +97,18 @@ export default function HistoryView() {
 
   return (
     <div className="space-y-5 pb-24">
-      <div className="surface-strong p-5">
+      <div>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <h2 className="page-title">Historique et réversibilité</h2>
+            <h1 className="page-title">{t('Historique et réversibilité')}</h1>
             <p className="page-copy mt-2">
-              Reçus réels des nettoyages effectués et sauvegardes des modifications système. Une
-              sauvegarde n’est restaurable que si son empreinte d’intégrité est valide.
+              {t('Reçus réels des nettoyages effectués et sauvegardes des modifications système. Une sauvegarde n’est restaurable que si son empreinte d’intégrité est valide.')}
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
             <button onClick={load} disabled={loading} className="btn-secondary" type="button">
               <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-              Actualiser
+              {t('Actualiser')}
             </button>
             <button
               onClick={handleRestorePoint}
@@ -117,7 +117,7 @@ export default function HistoryView() {
               type="button"
             >
               <ShieldCheck className="h-4 w-4" />
-              Point de restauration Windows
+              {t('Point de restauration Windows')}
             </button>
           </div>
         </div>
@@ -126,7 +126,7 @@ export default function HistoryView() {
       <section className="surface-strong p-5">
         <div className="flex items-center justify-between">
           <h3 className="font-heading text-base font-extrabold text-slate-950 dark:text-white">
-            Sauvegardes système
+            {t('Sauvegardes système')}
           </h3>
           <button
             onClick={handleRestoreAll}
@@ -135,13 +135,13 @@ export default function HistoryView() {
             type="button"
           >
             <RotateCcw className="h-4 w-4" />
-            Tout restaurer
+            {t('Tout restaurer')}
           </button>
         </div>
 
         {backups.length === 0 && (
           <p className="mt-3 text-sm font-semibold text-slate-500">
-            Aucune sauvegarde : les optimisations appliquées apparaîtront ici.
+            {t('Aucune sauvegarde : les optimisations appliquées apparaîtront ici.')}
           </p>
         )}
 
@@ -154,13 +154,13 @@ export default function HistoryView() {
               <div className="min-w-0">
                 <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{entry.label}</p>
                 <p className="text-xs font-semibold text-slate-500">
-                  {formatDate(entry.created_at)} — {entry.items.length} élément(s) — empreinte{' '}
+                  {formatDate(entry.created_at)} — {entry.items.length}{' '}{t('élément(s) — empreinte')}{' '}
                   {entry.checksum.slice(0, 12)}…
                 </p>
               </div>
               <div className="flex items-center gap-2">
                 {entry.restored_at ? (
-                  <span className="badge-success">Restauré le {formatDate(entry.restored_at)}</span>
+                  <span className="badge-success">{t('Restauré le')}{' '}{formatDate(entry.restored_at)}</span>
                 ) : (
                   <button
                     onClick={() => handleRestore(entry.id)}
@@ -169,7 +169,7 @@ export default function HistoryView() {
                     type="button"
                   >
                     <RotateCcw className="h-3.5 w-3.5" />
-                    Restaurer
+                    {t('Restaurer')}
                   </button>
                 )}
                 <button
@@ -177,7 +177,7 @@ export default function HistoryView() {
                   disabled={busyId !== null}
                   className="icon-button h-8 w-8"
                   type="button"
-                  aria-label="Retirer de l'historique"
+                  aria-label={t('Retirer de l\'historique')}
                 >
                   <Trash2 className="h-3.5 w-3.5" />
                 </button>
@@ -189,10 +189,10 @@ export default function HistoryView() {
 
       <section className="surface-strong p-5">
         <h3 className="font-heading text-base font-extrabold text-slate-950 dark:text-white">
-          Reçus de nettoyage
+          {t('Reçus de nettoyage')}
         </h3>
         {receipts.length === 0 && (
-          <p className="mt-3 text-sm font-semibold text-slate-500">Aucun nettoyage enregistré.</p>
+          <p className="mt-3 text-sm font-semibold text-slate-500">{t('Aucun nettoyage enregistré.')}</p>
         )}
         <div className="mt-4 space-y-2">
           {receipts.map(receipt => {
@@ -209,13 +209,13 @@ export default function HistoryView() {
                       {formatDate(receipt.started_at)}
                     </p>
                     <p className="text-xs font-semibold text-slate-500">
-                      {formatBytes(receipt.total_deleted_bytes)} supprimés sur{' '}
-                      {formatBytes(receipt.total_estimated_bytes)} estimés — {receipt.total_deleted_files}{' '}
-                      fichier(s), {receipt.total_errors} erreur(s)
+                      {formatBytes(receipt.total_deleted_bytes)}{' '}{t('supprimés sur')}{' '}
+                      {formatBytes(receipt.total_estimated_bytes)}{' '}{t('estimés —')}{' '}{receipt.total_deleted_files}{' '}
+                      {t('fichier(s),')}{' '}{receipt.total_errors}{' '}{t('erreur(s)')}
                     </p>
                   </div>
                   <span className={receipt.total_errors > 0 ? 'badge-warning' : 'badge-success'}>
-                    {receipt.cancelled ? 'Annulé' : receipt.total_errors > 0 ? 'Partiel' : 'Terminé'}
+                    {receipt.cancelled ? t('Annulé') : receipt.total_errors > 0 ? t('Partiel') : t('Terminé')}
                   </span>
                 </button>
 
@@ -224,11 +224,11 @@ export default function HistoryView() {
                     {receipt.rules.map(rule => (
                       <div key={rule.id} className="text-xs">
                         <p className="font-bold text-slate-800 dark:text-slate-200">
-                          {rule.name} — {rule.status}
+                          {t(rule.name)} — {rule.status}
                         </p>
                         <p className="text-slate-500">
-                          {formatBytes(rule.deleted_bytes)} supprimés, {rule.skipped_files} ignoré(s),{' '}
-                          {rule.error_count} erreur(s)
+                          {formatBytes(rule.deleted_bytes)}{' '}{t('supprimés,')}{' '}{rule.skipped_files}{' '}{t('ignoré(s),')}{' '}
+                          {rule.error_count}{' '}{t('erreur(s)')}
                         </p>
                         {rule.reason && (
                           <p className="flex items-center gap-1 font-semibold text-amber-700 dark:text-warning">
@@ -248,8 +248,7 @@ export default function HistoryView() {
 
       <p className="flex items-center gap-2 text-xs font-semibold text-slate-500">
         <History className="h-3.5 w-3.5" />
-        Les fichiers supprimés par le nettoyage ne sont pas restaurables : seuls les réglages
-        système dispose d’une sauvegarde.
+        {t('Les fichiers supprimés par le nettoyage ne sont pas restaurables : seuls les réglages système disposent d’une sauvegarde.')}
       </p>
     </div>
   )

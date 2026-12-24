@@ -1,19 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import {
-  AlertTriangle,
-  AppWindow,
-  Clock3,
-  Gauge,
-  Lock,
-  Play,
-  Power,
-  RefreshCw,
-  Rocket,
-  Search,
-  ShieldCheck,
-  Square,
-  Wrench
-} from 'lucide-react'
+import { AlertTriangle, Lock, Play, Search, ShieldCheck, Square, Wrench } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
 import type {
   ScheduledTaskEntry,
@@ -25,25 +11,28 @@ import type {
 } from '../types'
 import { riskBadgeClass, riskLabel } from '../utils/format'
 import { showToast } from './ToastContainer'
+import { errorText, t, valueLabel } from '../i18n'
+import { PageHeader } from './ui'
 
 type ToolkitTab = 'tweaks' | 'services' | 'apps' | 'startup' | 'tasks'
 
-const tabs: Array<{ id: ToolkitTab; label: string; icon: typeof Gauge }> = [
-  { id: 'tweaks', label: 'Optimisations', icon: Gauge },
-  { id: 'services', label: 'Services', icon: Power },
-  { id: 'apps', label: 'Apps Windows', icon: AppWindow },
-  { id: 'startup', label: 'Démarrage', icon: Rocket },
-  { id: 'tasks', label: 'Tâches planifiées', icon: Clock3 }
-]
+const titles: Record<ToolkitTab, [string, string]> = {
+  tweaks: ['Réglages Windows', 'Réglages documentés et réversibles : l’état précédent est sauvegardé avant chaque modification. Aucune protection de Windows n’est affaiblie.'],
+  services: ['Services Windows', 'Les services critiques du système sont protégés : ils ne peuvent être ni arrêtés ni reconfigurés depuis NeoGet.'],
+  apps: ['Applications intégrées', 'Applications du Microsoft Store et composants fournis avec Windows, pour l’utilisateur courant.'],
+  startup: ['Démarrage', 'Programmes lancés à l’ouverture de session. Une entrée désactivée reste réactivable.'],
+  tasks: ['Tâches planifiées', 'Tâches ajoutées par les logiciels. Celles de Windows ne sont pas listées.']
+}
 
 export default function WindowsToolkitView({
+  activeTab,
   isAdmin,
   onOpenHistory
 }: {
+  activeTab: ToolkitTab
   isAdmin: boolean
   onOpenHistory?: () => void
 }) {
-  const [activeTab, setActiveTab] = useState<ToolkitTab>('tweaks')
   const [tweaks, setTweaks] = useState<WindowsTweak[]>([])
   const [windowsApps, setWindowsApps] = useState<WindowsAppPackage[]>([])
   const [services, setServices] = useState<WindowsService[]>([])
@@ -64,7 +53,7 @@ export default function WindowsToolkitView({
       setTweaks(await invoke<WindowsTweak[]>('get_windows_tweaks'))
     } catch (e) {
       console.error(e)
-      showToast(`Impossible de lire les optimisations : ${e}`, 'error')
+      showToast(t('Impossible de lire les optimisations : {e}', { e: errorText(e) }), 'error')
     } finally {
       setTabLoading('tweaks', false)
     }
@@ -76,7 +65,7 @@ export default function WindowsToolkitView({
       setWindowsApps(await invoke<WindowsAppPackage[]>('list_windows_app_packages'))
     } catch (e) {
       console.error(e)
-      showToast(`Impossible de lister les apps Windows : ${e}`, 'error')
+      showToast(t('Impossible de lister les apps Windows : {e}', { e: errorText(e) }), 'error')
     } finally {
       setTabLoading('apps', false)
     }
@@ -88,7 +77,7 @@ export default function WindowsToolkitView({
       setServices(await invoke<WindowsService[]>('list_windows_services'))
     } catch (e) {
       console.error(e)
-      showToast(`Impossible de lister les services : ${e}`, 'error')
+      showToast(t('Impossible de lister les services : {e}', { e: errorText(e) }), 'error')
     } finally {
       setTabLoading('services', false)
     }
@@ -100,7 +89,7 @@ export default function WindowsToolkitView({
       setStartupEntries(await invoke<StartupEntry[]>('list_startup_entries'))
     } catch (e) {
       console.error(e)
-      showToast(`Impossible de lire le démarrage : ${e}`, 'error')
+      showToast(t('Impossible de lire le démarrage : {e}', { e: errorText(e) }), 'error')
     } finally {
       setTabLoading('startup', false)
     }
@@ -112,7 +101,7 @@ export default function WindowsToolkitView({
       setScheduledTasks(await invoke<ScheduledTaskEntry[]>('list_scheduled_tasks'))
     } catch (e) {
       console.error(e)
-      showToast(`Impossible de lire les tâches planifiées : ${e}`, 'error')
+      showToast(t('Impossible de lire les tâches planifiées : {e}', { e: errorText(e) }), 'error')
     } finally {
       setTabLoading('tasks', false)
     }
@@ -156,10 +145,10 @@ export default function WindowsToolkitView({
     try {
       const result = await invoke<TweakApplyResult>('apply_windows_tweak', { id: tweak.id, enabled: next })
       setTweaks(prev => prev.map(item => (item.id === tweak.id ? { ...item, enabled: next } : item)))
-      showToast(`${result.message} Sauvegarde ${result.backup_id} créée.`, 'success')
+      showToast(t('{message} Sauvegarde {backup_id} créée.', { message: result.message, backup_id: result.backup_id }), 'success')
     } catch (e) {
       console.error(e)
-      showToast(`Optimisation refusée : ${e}`, 'error')
+      showToast(t('Optimisation refusée : {e}', { e: errorText(e) }), 'error')
       await fetchTweaks()
     } finally {
       setBusyId(null)
@@ -179,7 +168,7 @@ export default function WindowsToolkitView({
       showToast(message, 'success')
     } catch (e) {
       console.error(e)
-      showToast(`Modification refusée : ${e}`, 'error')
+      showToast(t('Modification refusée : {e}', { e: errorText(e) }), 'error')
     } finally {
       setBusyId(null)
     }
@@ -192,7 +181,7 @@ export default function WindowsToolkitView({
       await fetchServices()
       showToast(message, 'success')
     } catch (e) {
-      showToast(`Démarrage impossible : ${e}`, 'error')
+      showToast(t('Démarrage impossible : {e}', { e: errorText(e) }), 'error')
     } finally {
       setBusyId(null)
     }
@@ -205,7 +194,7 @@ export default function WindowsToolkitView({
       await fetchServices()
       showToast(message, 'success')
     } catch (e) {
-      showToast(`Arrêt impossible : ${e}`, 'error')
+      showToast(t('Arrêt impossible : {e}', { e: errorText(e) }), 'error')
     } finally {
       setBusyId(null)
     }
@@ -217,7 +206,7 @@ export default function WindowsToolkitView({
       const message = await invoke<string>('restart_explorer_shell')
       showToast(message, 'success')
     } catch (e) {
-      showToast(`Redémarrage de l'Explorateur impossible : ${e}`, 'error')
+      showToast(t('Redémarrage de l\'Explorateur impossible : {e}', { e: errorText(e) }), 'error')
     } finally {
       setBusyId(null)
     }
@@ -232,7 +221,7 @@ export default function WindowsToolkitView({
       showToast(message, 'success')
     } catch (e) {
       console.error(e)
-      showToast(`Suppression impossible : ${e}`, 'error')
+      showToast(t('Suppression impossible : {e}', { e: errorText(e) }), 'error')
     } finally {
       setBusyId(null)
     }
@@ -247,7 +236,7 @@ export default function WindowsToolkitView({
       showToast(message, 'success')
     } catch (e) {
       console.error(e)
-      showToast(`Mise à jour du démarrage impossible : ${e}`, 'error')
+      showToast(t('Mise à jour du démarrage impossible : {e}', { e: errorText(e) }), 'error')
     } finally {
       setBusyId(null)
     }
@@ -270,7 +259,7 @@ export default function WindowsToolkitView({
       showToast(message, 'success')
     } catch (e) {
       console.error(e)
-      showToast(`Mise à jour de la tâche impossible : ${e}`, 'error')
+      showToast(t('Mise à jour de la tâche impossible : {e}', { e: errorText(e) }), 'error')
     } finally {
       setBusyId(null)
     }
@@ -280,47 +269,20 @@ export default function WindowsToolkitView({
 
   return (
     <div className="space-y-5 pb-24">
-      <div className="surface-strong p-5">
-        <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h2 className="page-title">Optimisation Windows</h2>
-            <p className="page-copy mt-2">
-              Réglages déclaratifs appliqués nativement, avec sauvegarde de l’état précédent et
-              restauration depuis l’historique. Aucun réglage de sécurité, de mise à jour ou de
-              réseau n’est modifié.
-            </p>
-          </div>
-          <div className="flex flex-wrap gap-2">
-            <button onClick={handleRestartExplorer} disabled={busyId !== null} className="btn-secondary" type="button">
-              <Wrench className="h-4 w-4" />
-              Redémarrer l’Explorateur
-            </button>
-            {onOpenHistory && (
-              <button onClick={onOpenHistory} className="btn-secondary" type="button">
-                <ShieldCheck className="h-4 w-4" />
-                Restaurations
-              </button>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <div className="flex flex-wrap gap-2">
-        {tabs.map(tab => {
-          const Icon = tab.icon
-          return (
-            <button
-              key={tab.id}
-              onClick={() => setActiveTab(tab.id)}
-              className={activeTab === tab.id ? 'btn-primary' : 'btn-secondary'}
-              type="button"
-            >
-              <Icon className="h-4 w-4" />
-              {tab.label}
-            </button>
-          )
-        })}
-      </div>
+      <PageHeader title={t(titles[activeTab][0])} description={t(titles[activeTab][1])}>
+        {activeTab === 'tweaks' && (
+          <button onClick={handleRestartExplorer} disabled={busyId !== null} className="btn-secondary" type="button">
+            <Wrench className="h-4 w-4" />
+            {t('Redémarrer l’Explorateur')}
+          </button>
+        )}
+        {onOpenHistory && activeTab !== 'apps' && (
+          <button onClick={onOpenHistory} className="btn-secondary" type="button">
+            <ShieldCheck className="h-4 w-4" />
+            {t('Restaurations')}
+          </button>
+        )}
+      </PageHeader>
 
       {activeTab !== 'tweaks' && (
         <div className="relative max-w-md">
@@ -328,7 +290,7 @@ export default function WindowsToolkitView({
           <input
             value={query}
             onChange={event => setQuery(event.target.value)}
-            placeholder="Filtrer…"
+            placeholder={t('Filtrer…')}
             className="input-field pl-9"
           />
         </div>
@@ -337,19 +299,19 @@ export default function WindowsToolkitView({
       {isLoading && (
         <div className="surface-soft flex min-h-[200px] flex-col items-center justify-center p-8">
           <div className="h-10 w-10 animate-spin rounded-full border-4 border-accent/20 border-t-accent" />
-          <p className="mt-3 text-sm font-bold text-slate-600 dark:text-slate-300">Chargement…</p>
+          <p className="mt-3 text-sm font-bold text-slate-600 dark:text-slate-300">{t('Chargement…')}</p>
         </div>
       )}
 
       {!isLoading && activeTab === 'tweaks' && (
         <div className="space-y-4">
           {tweaksByCategory.length === 0 && (
-            <p className="text-sm font-semibold text-slate-500">Aucune optimisation disponible.</p>
+            <p className="text-sm font-semibold text-slate-500">{t('Aucune optimisation disponible.')}</p>
           )}
           {tweaksByCategory.map(([category, items]) => (
             <div key={category} className="surface-strong p-5">
               <h3 className="font-heading text-base font-extrabold text-slate-950 dark:text-white">
-                {category}
+                {t(category)}
               </h3>
               <div className="mt-4 space-y-2">
                 {items.map(tweak => {
@@ -362,23 +324,23 @@ export default function WindowsToolkitView({
                       <div className="min-w-0">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-extrabold text-slate-950 dark:text-white">
-                            {tweak.name}
+                            {t(tweak.name)}
                           </span>
                           <span className={riskBadgeClass(tweak.risk)}>{riskLabel(tweak.risk)}</span>
                           {tweak.requires_admin && (
                             <span className="badge-warning">
                               <Lock className="h-3 w-3" />
-                              Administrateur
+                              {t('Administrateur')}
                             </span>
                           )}
-                          {tweak.reversible && <span className="badge-success">Réversible</span>}
+                          {tweak.reversible && <span className="badge-success">{t('Réversible')}</span>}
                         </div>
                         <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">
-                          {tweak.description}
+                          {t(tweak.description)}
                         </p>
                         {tweak.restart_required && (
                           <p className="mt-1 text-[11px] font-semibold text-slate-500">
-                            Prise en compte après : {tweak.restart_required}
+                            {t('Prise en compte après :')}{' '}{t(tweak.restart_required)}
                           </p>
                         )}
                       </div>
@@ -389,7 +351,7 @@ export default function WindowsToolkitView({
                         type="button"
                         aria-pressed={tweak.enabled}
                       >
-                        {busyId === tweak.id ? '…' : tweak.enabled ? 'Activé' : 'Désactivé'}
+                        {busyId === tweak.id ? '…' : tweak.enabled ? t('Activé') : t('Désactivé')}
                       </button>
                     </div>
                   )
@@ -402,12 +364,8 @@ export default function WindowsToolkitView({
 
       {!isLoading && activeTab === 'services' && (
         <div className="surface-strong p-5">
-          <p className="text-xs font-semibold text-slate-500">
-            Les services critiques du système sont protégés : leur démarrage, leur arrêt et leur type
-            de démarrage ne peuvent pas être modifiés depuis NeoGet.
-          </p>
           {filtered.services.length === 0 && (
-            <p className="mt-3 text-sm font-semibold text-slate-500">Aucun service correspondant.</p>
+            <p className="mt-3 text-sm font-semibold text-slate-500">{t('Aucun service correspondant.')}</p>
           )}
           <div className="mt-4 space-y-2">
             {filtered.services.map(service => (
@@ -424,14 +382,14 @@ export default function WindowsToolkitView({
                       {service.critical && (
                         <span className="badge-warning">
                           <Lock className="h-3 w-3" />
-                          Protégé
+                          {t('Protégé')}
                         </span>
                       )}
                       <span className={service.state === 'Running' ? 'badge-success' : 'badge-warning'}>
-                        {service.state}
+                        {valueLabel(service.state.toLowerCase())}
                       </span>
                       <span className="badge-warning">
-                        {service.start_mode === 'auto' ? 'Automatique' : 'Manuel'}
+                        {service.start_mode === 'auto' ? t('Automatique') : t('Manuel')}
                       </span>
                     </div>
                     <p className="truncate font-mono text-[11px] text-slate-500">{service.name}</p>
@@ -450,7 +408,7 @@ export default function WindowsToolkitView({
                       className="btn-secondary text-xs"
                       type="button"
                     >
-                      {service.start_mode === 'auto' ? 'Passer en manuel' : 'Passer en automatique'}
+                      {service.start_mode === 'auto' ? t('Passer en manuel') : t('Passer en automatique')}
                     </button>
                     {service.state === 'Running' ? (
                       <button
@@ -460,7 +418,7 @@ export default function WindowsToolkitView({
                         type="button"
                       >
                         <Square className="h-3.5 w-3.5" />
-                        Arrêter
+                        {t('Arrêter')}
                       </button>
                     ) : (
                       <button
@@ -470,7 +428,7 @@ export default function WindowsToolkitView({
                         type="button"
                       >
                         <Play className="h-3.5 w-3.5" />
-                        Démarrer
+                        {t('Démarrer')}
                       </button>
                     )}
                   </div>
@@ -484,7 +442,7 @@ export default function WindowsToolkitView({
       {!isLoading && activeTab === 'apps' && (
         <div className="surface-strong p-5">
           {filtered.apps.length === 0 && (
-            <p className="text-sm font-semibold text-slate-500">Aucune application correspondante.</p>
+            <p className="text-sm font-semibold text-slate-500">{t('Aucune application correspondante.')}</p>
           )}
           <div className="space-y-2">
             {filtered.apps.map(app => (
@@ -507,10 +465,10 @@ export default function WindowsToolkitView({
                         className="btn-primary text-xs"
                         type="button"
                       >
-                        Confirmer
+                        {t('Confirmer')}
                       </button>
                       <button onClick={() => setConfirmPackage(null)} className="btn-secondary text-xs" type="button">
-                        Annuler
+                        {t('Annuler')}
                       </button>
                     </div>
                   ) : (
@@ -519,11 +477,11 @@ export default function WindowsToolkitView({
                       className="btn-secondary text-xs"
                       type="button"
                     >
-                      Supprimer
+                      {t('Supprimer')}
                     </button>
                   )
                 ) : (
-                  <span className="badge-warning">Composant système</span>
+                  <span className="badge-warning">{t('Composant système')}</span>
                 )}
               </div>
             ))}
@@ -534,7 +492,7 @@ export default function WindowsToolkitView({
       {!isLoading && activeTab === 'startup' && (
         <div className="surface-strong p-5">
           {filtered.startup.length === 0 && (
-            <p className="text-sm font-semibold text-slate-500">Aucune entrée de démarrage.</p>
+            <p className="text-sm font-semibold text-slate-500">{t('Aucune entrée de démarrage.')}</p>
           )}
           <div className="space-y-2">
             {filtered.startup.map(entry => (
@@ -548,7 +506,7 @@ export default function WindowsToolkitView({
                     {entry.invalid && (
                       <span className="badge-error">
                         <AlertTriangle className="h-3 w-3" />
-                        Entrée invalide
+                        {t('Entrée invalide')}
                       </span>
                     )}
                   </div>
@@ -557,12 +515,12 @@ export default function WindowsToolkitView({
                     {entry.location} — {entry.scope}
                     {entry.publisher ? ` — ${entry.publisher}` : ''}
                     {entry.signature_status && entry.signature_status !== 'inconnu'
-                      ? ` (signature : ${entry.signature_status})`
+                      ? t(' (signature : {signature_status})', { signature_status: entry.signature_status })
                       : ''}
                   </p>
                   {!entry.target_exists && entry.target_path && (
                     <p className="text-[11px] font-semibold text-rose-600 dark:text-error">
-                      Cible introuvable : {entry.target_path}
+                      {t('Cible introuvable :')}{' '}{entry.target_path}
                     </p>
                   )}
                 </div>
@@ -572,7 +530,7 @@ export default function WindowsToolkitView({
                   className={entry.enabled ? 'btn-accent text-xs' : 'btn-secondary text-xs'}
                   type="button"
                 >
-                  {entry.enabled ? 'Activé' : 'Désactivé'}
+                  {entry.enabled ? t('Activé') : t('Désactivé')}
                 </button>
               </div>
             ))}
@@ -583,7 +541,7 @@ export default function WindowsToolkitView({
       {!isLoading && activeTab === 'tasks' && (
         <div className="surface-strong p-5">
           {filtered.tasks.length === 0 && (
-            <p className="text-sm font-semibold text-slate-500">Aucune tâche planifiée.</p>
+            <p className="text-sm font-semibold text-slate-500">{t('Aucune tâche planifiée.')}</p>
           )}
           <div className="space-y-2">
             {filtered.tasks.map(task => (
@@ -596,7 +554,7 @@ export default function WindowsToolkitView({
                     {task.task_name}
                   </p>
                   <p className="truncate font-mono text-[11px] text-slate-500">{task.task_path}</p>
-                  <p className="text-[11px] font-semibold text-slate-500">État : {task.state}</p>
+                  <p className="text-[11px] font-semibold text-slate-500">{valueLabel(task.state.toLowerCase())}{task.runs_at_startup ? ` — ${t('au démarrage ou à l’ouverture de session')}` : ''}{task.action ? ` — ${task.action}` : ''}</p>
                 </div>
                 <button
                   onClick={() => handleTaskToggle(task)}
@@ -604,7 +562,7 @@ export default function WindowsToolkitView({
                   className={task.enabled ? 'btn-accent text-xs' : 'btn-secondary text-xs'}
                   type="button"
                 >
-                  {task.enabled ? 'Activée' : 'Désactivée'}
+                  {task.enabled ? t('Activée') : t('Désactivée')}
                 </button>
               </div>
             ))}
@@ -612,10 +570,6 @@ export default function WindowsToolkitView({
         </div>
       )}
 
-      <p className="flex items-center gap-2 text-xs font-semibold text-slate-500">
-        <RefreshCw className="h-3.5 w-3.5" />
-        Les optimisations appliquées créent une sauvegarde restaurable dans l’espace Historique.
-      </p>
     </div>
   )
 }

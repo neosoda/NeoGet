@@ -1,7 +1,7 @@
 [package]
 name = "neoget"
-version = "2.4.0"
-description = "Installateur de logiciels moderne pour Windows"
+version = "3.0.0"
+description = "Suite de gestion, de diagnostic et de maintenance Windows"
 authors = ["NeoGet Team"]
 edition = "2021"
 

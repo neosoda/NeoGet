@@ -62,19 +62,6 @@ export interface InstalledResult {
   source: string
 }
 
-export interface SystemDiagnostic {
-  os_name: string
-  os_version: string
-  ram_total: number
-  ram_used: number
-  ram_free: number
-  disk_total: number
-  disk_used: number
-  disk_free: number
-  dev_mode: boolean
-  winget_version: string
-}
-
 export interface WinGetSource {
   name: string
   argument: string
@@ -280,20 +267,93 @@ export interface WindowsService {
   managed: boolean
 }
 
-export interface HealthCheck {
-  id: string
-  label: string
-  severity: 'ok' | 'warning' | 'error'
-  detail: string
-  recommendation: string
-  action: string | null
-  action_label: string | null
-}
-
 export interface ScheduledTaskEntry {
   id: string
   task_name: string
   task_path: string
   state: string
   enabled: boolean
+  runs_at_startup: boolean
+  action: string
+}
+
+export const CATEGORIES = [
+  'system', 'hardware', 'storage', 'drivers', 'network', 'connections', 'security', 'updates',
+  'performance', 'power', 'services', 'startup', 'tasks', 'events', 'software'
+] as const
+
+export type CategoryId = (typeof CATEGORIES)[number]
+
+/** Objet JSON renvoyé par un collecteur. */
+export type Row = Record<string, unknown>
+
+export interface SectionIssue {
+  scope: string
+  code: 'denied' | 'unsupported' | 'error'
+  message: string
+}
+
+/** Un champ `null` est indisponible : sa cause figure dans `issues`. */
+export interface Section {
+  category: CategoryId
+  status: 'ok' | 'partial' | 'failed'
+  collected_at: string
+  duration_ms: number
+  data: Row | null
+  issues: SectionIssue[]
+}
+
+export type FindingState = 'ok' | 'not_applicable' | 'unknown' | 'warning' | 'critical'
+
+export interface Finding {
+  id: string
+  category: CategoryId
+  state: FindingState
+  title: string
+  detail: string
+  params: Record<string, string>
+  advice: string | null
+  action: string | null
+}
+
+export interface Report {
+  schema_version: number
+  generator: string
+  generated_at: string
+  language: 'fr' | 'en'
+  anonymized: boolean
+  elevated: boolean
+  host_name: string | null
+  summary: Record<FindingState, number>
+  findings: Finding[]
+  sections: Section[]
+}
+
+export interface RepairInfo {
+  id: string
+  group: 'system' | 'updates' | 'security' | 'network'
+  title: string
+  description: string
+  risk: 'none' | 'low' | 'medium'
+  admin: boolean
+  cancellable: boolean
+  reboot: boolean
+  commands: string[]
+}
+
+export interface RepairProgress {
+  id: string
+  step: number
+  steps: number
+  line: string
+  percent: number | null
+}
+
+export interface RepairResult {
+  id: string
+  status: 'success' | 'failed' | 'cancelled' | 'timed_out'
+  exit_code: number | null
+  verdict: string | null
+  reboot: boolean
+  output: string
 }

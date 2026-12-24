@@ -75,7 +75,33 @@ jobs:
         env:
           CARGO_TARGET_DIR: src-tauri/target
 
+      # Interroge réellement le poste : un collecteur sans aucune donnée échoue.
+      - name: System collectors on a real Windows host
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked -- --ignored --nocapture every_collector_answers
+        env:
+          CARGO_TARGET_DIR: src-tauri/target
+
       - name: Build Tauri app
         run: npm run tauri:build
         env:
           CARGO_TARGET_DIR: src-tauri/target
+
+      - name: CLI smoke test
+        shell: pwsh
+        run: ./scripts/smoke-cli.ps1 -Exe ./NeoGet.exe -Output ./smoke
+
+      - name: Interface smoke test
+        run: |
+          npm install --no-save --no-audit --no-fund playwright-core@1
+          node scripts/smoke-ui.mjs ./NeoGet.exe ./smoke
+
+      - name: Keep build and smoke results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neoget-windows
+          path: |
+            NeoGet.exe
+            smoke/
+            src-tauri/target/release/bundle/nsis/*.exe
+          retention-days: 7

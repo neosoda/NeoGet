@@ -1,15 +1,22 @@
 mod cleanup;
-mod commands;
-mod health;
+mod cli;
+mod collect;
+mod exec;
+mod findings;
+mod i18n;
 mod journal;
+mod nettools;
 mod operations;
 mod registry;
+mod repair;
+mod report;
 mod services;
 mod storage;
+mod system;
+mod toolkit;
 mod tweaks;
 mod util;
-
-pub use commands::*;
+mod winget;
 
 /// État partagé des opérations longues (annulation du nettoyage et des analyses).
 pub struct AppState {
@@ -34,6 +41,11 @@ impl Default for AppState {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Avec des arguments, NeoGet s'exécute sans interface puis se termine.
+    if let Some(code) = cli::run() {
+        std::process::exit(code);
+    }
+
     // Déterminer le chemin du dossier des logs (%LOCALAPPDATA%\NeoGet\logs)
     let log_path = if let Ok(local_app_data) = std::env::var("LOCALAPPDATA") {
         std::path::PathBuf::from(local_app_data)
@@ -85,6 +97,9 @@ pub fn run() {
     if let Err(err) = tauri::Builder::default()
         .manage(operations::OperationManager::new())
         .manage(AppState::new())
+        .manage(collect::Collector::default())
+        .manage(repair::RepairCancel::default())
+        .manage(report::LastReport::default())
         .plugin(
             tauri_plugin_log::Builder::new()
                 .targets([
@@ -97,31 +112,28 @@ pub fn run() {
                 .build(),
         )
         .invoke_handler(tauri::generate_handler![
-            commands::get_software_list,
             operations::queue_install,
             operations::queue_install_batch,
             operations::queue_upgrade,
             operations::queue_upgrade_batch,
             operations::queue_uninstall,
             operations::list_operations,
-            commands::check_winget,
-            commands::install_winget,
-            commands::get_installation_status,
-            commands::is_admin,
-            commands::search_winget,
-            commands::relaunch_as_admin,
-            commands::check_upgrades,
-            commands::get_installed_software,
-            commands::export_configuration,
-            commands::import_configuration,
-            commands::get_system_diagnostic,
-            commands::reset_winget_sources,
-            commands::update_winget_sources,
-            commands::remove_winget_source,
-            commands::list_winget_sources,
-            commands::run_winget_maintenance_profile,
-            commands::cleanup_winget_download_cache,
-            commands::open_delivery_optimization_settings,
+            winget::check_winget,
+            winget::install_winget,
+            system::is_admin,
+            winget::search_winget,
+            system::relaunch_as_admin,
+            winget::check_upgrades,
+            winget::get_installed_software,
+            winget::export_configuration,
+            winget::import_configuration,
+            winget::reset_winget_sources,
+            winget::update_winget_sources,
+            winget::remove_winget_source,
+            winget::list_winget_sources,
+            winget::run_winget_maintenance_profile,
+            winget::cleanup_winget_download_cache,
+            winget::open_delivery_optimization_settings,
             tweaks::get_windows_tweaks,
             tweaks::apply_windows_tweak,
             tweaks::backup_list,
@@ -150,15 +162,28 @@ pub fn run() {
             services::set_service_start_type,
             services::start_windows_service,
             services::stop_windows_service,
-            health::get_system_health,
-            health::run_health_action,
-            commands::restart_explorer_shell,
-            commands::list_windows_app_packages,
-            commands::remove_windows_app_package,
-            commands::list_startup_entries,
-            commands::set_startup_entry_enabled,
-            commands::list_scheduled_tasks,
-            commands::set_scheduled_task_enabled,
+            collect::collect_section,
+            findings::get_findings,
+            report::build_report,
+            report::export_report,
+            report::open_report,
+            repair::list_repairs,
+            repair::run_repair,
+            repair::cancel_repair,
+            nettools::net_ping,
+            nettools::net_traceroute,
+            nettools::net_resolve,
+            nettools::net_test_port,
+            nettools::set_power_plan,
+            system::list_admin_tools,
+            system::open_admin_tool,
+            toolkit::restart_explorer_shell,
+            toolkit::list_windows_app_packages,
+            toolkit::remove_windows_app_package,
+            toolkit::list_startup_entries,
+            toolkit::set_startup_entry_enabled,
+            toolkit::list_scheduled_tasks,
+            toolkit::set_scheduled_task_enabled,
         ])
         .run(tauri::generate_context!())
     {
