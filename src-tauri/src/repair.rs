@@ -392,6 +392,11 @@ fn verdict(id: &str, exit_code: Option<i32>, output: &str) -> Option<&'static st
     if id == "defender_enable" && exit_code != Some(0) {
         return Some("La protection reste désactivée, probablement imposée par une stratégie ou un autre antivirus.");
     }
+    // Constaté sous Windows 11 : netsh renvoie 1 dès qu'une entrée protégée
+    // refuse l'accès, alors que toutes les autres sont réinitialisées.
+    if id == "tcpip_reset" && exit_code == Some(1) {
+        return Some("Remise à zéro partielle : Windows protège souvent une entrée réseau, signalée « Accès refusé » par netsh. Si les autres lignes ont réussi, redémarrez pour l'appliquer.");
+    }
     if id.starts_with("dism_") {
         // `/English` rend cette sortie indépendante de la langue de Windows.
         return if output.contains("No component store corruption detected") {
@@ -400,6 +405,8 @@ fn verdict(id: &str, exit_code: Option<i32>, output: &str) -> Option<&'static st
             Some("Le magasin de composants ne peut pas être réparé en ligne.")
         } else if output.contains("is repairable") {
             Some("Corruption détectée et réparable : lancez la réparation du magasin.")
+        } else if output.contains("source files could not be found") {
+            Some("Windows Update n'a pas fourni les fichiers de réparation : vérifiez l'accès à Windows Update ou la source définie par stratégie.")
         } else if id == "dism_restore" && exit_code == Some(0) {
             Some("Réparation du magasin terminée.")
         } else {
@@ -576,6 +583,12 @@ mod tests {
     }
 
     #[test]
+    fn a_partial_tcpip_reset_is_explained() {
+        assert!(verdict("tcpip_reset", Some(1), "").is_some());
+        assert_eq!(verdict("tcpip_reset", Some(0), ""), None);
+    }
+
+    #[test]
     fn dism_verdicts_do_not_overstate_health() {
         assert_eq!(
             verdict(
@@ -590,6 +603,13 @@ mod tests {
             Some("Corruption détectée et réparable : lancez la réparation du magasin.")
         );
         assert_eq!(verdict("dism_scan", Some(0), "?"), None);
+        // Observé sous Windows 11 24H2 (0x800f081f).
+        let missing = verdict(
+            "dism_restore",
+            Some(-2146498529),
+            "Error: 0x800f081f\nThe source files could not be found.",
+        );
+        assert!(missing.is_some_and(|text| text.contains("Windows Update")));
     }
 
     #[test]
