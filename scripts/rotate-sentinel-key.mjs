@@ -1,7 +1,7 @@
-// Rotation de la clé HMAC d'intégrité Sentinel-SDD.
+// Rotation de la clé HMAC d'intégrité du module SDD d'Agent Commons.
 //
-// La clé vit hors Git : le chemin opérationnel attendu par la CLI sdd est
-// <projet>/.sentinel-sdd/integrity.key (ignoré par Git) et une copie de
+// La clé vit hors Git : le chemin opérationnel attendu par « agent-commons sdd » est
+// <projet>/.agent-commons/sdd/integrity.key (ignoré par Git) et une copie de
 // sauvegarde est placée dans un dossier applicatif protégé par ACL.
 //
 // La clé n'est jamais affichée : seul un identifiant (SHA-256 tronqué) est
@@ -22,14 +22,14 @@ function argValue(name, fallback) {
 }
 
 const projectRoot = resolve(argValue('--project', process.cwd()))
-const sentinelDir = join(projectRoot, '.sentinel-sdd')
+const sentinelDir = join(projectRoot, '.agent-commons', 'sdd')
 const operationalKeyPath = join(sentinelDir, 'integrity.key')
 const storeDir = resolve(
   argValue('--store', join(process.env.LOCALAPPDATA || join(homedir(), 'AppData', 'Local'), 'SentinelSDD'))
 )
 const storedKeyPath = join(storeDir, 'integrity.key')
 
-// Canonicalisation identique à celle de la CLI sdd (src/core/audit.ts).
+// Canonicalisation identique à celle d'Agent Commons (src/sdd/evidence.ts).
 function stable(value) {
   if (Array.isArray(value)) return `[${value.map(stable).join(',')}]`
   if (value && typeof value === 'object') {
