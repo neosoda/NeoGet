@@ -101,7 +101,7 @@ Sur la page de la dernière release, choisissez le format adapté :
 
 Remplacez *VERSION* par le numéro de la release affichée. Les fichiers sont disponibles dans ses **Assets**.
 
-**Prérequis :** Windows 10/11 et **WinGet** (App Installer) pour la gestion des logiciels ; le reste fonctionne sans lui. Certaines actions nécessitent les **droits administrateur** ; NeoGet signale les opérations concernées.
+**Prérequis :** Windows 10/11, le runtime **WebView2** (présent sur les postes à jour ; l'installateur l'ajoute s'il manque, pas l'exécutable autonome) et **WinGet** (App Installer) pour la gestion des logiciels ; le reste fonctionne sans lui. Certaines actions nécessitent les **droits administrateur** ; NeoGet signale les opérations concernées.
 
 ### Vérifier un téléchargement
 
