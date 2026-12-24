@@ -2475,6 +2475,10 @@ pub fn is_supported_cleanup_item_id(id: &str) -> bool {
     SUPPORTED_CLEANUP_ITEM_IDS.contains(&id)
 }
 
+fn cleanup_item_requires_admin(id: &str) -> bool {
+    matches!(id, "system_temp" | "prefetch" | "windows_update_cache")
+}
+
 #[tauri::command]
 pub async fn get_windows_tweaks() -> Result<Vec<WindowsTweak>, String> {
     let script = r#"
@@ -2998,7 +3002,7 @@ function Measure-CleanupPath {
     param([string[]]$Paths, [string]$Filter = '*')
     $bytes = [int64]0
     $count = [int64]0
-    foreach ($path in $Paths) {
+    foreach ($path in ($Paths | Sort-Object -Unique)) {
         if (-not [string]::IsNullOrWhiteSpace($path) -and (Test-Path -LiteralPath $path)) {
             try {
                 Get-ChildItem -LiteralPath $path -Filter $Filter -Force -Recurse -ErrorAction SilentlyContinue |
@@ -3101,7 +3105,7 @@ ConvertTo-Json -InputObject @($items) -Depth 5 -Compress
 #[tauri::command]
 pub async fn clean_windows_items(
     manager: State<'_, OperationManager>,
-    ids: Vec<String>,
+    mut ids: Vec<String>,
 ) -> Result<String, String> {
     if ids.is_empty() {
         return Err("Aucun element de nettoyage selectionne.".to_string());
@@ -3110,6 +3114,11 @@ pub async fn clean_windows_items(
         return Err(format!("Zone de nettoyage inconnue : {}", unknown));
     }
     let _permit = manager.try_exclusive()?;
+    if ids.iter().any(|id| cleanup_item_requires_admin(id)) && !is_admin().await? {
+        return Err("Droits administrateur requis pour les zones selectionnees.".to_string());
+    }
+    let mut seen = std::collections::HashSet::new();
+    ids.retain(|id| seen.insert(id.clone()));
 
     let ids_json = serde_json::to_string(&ids)
         .map_err(|e| format!("Erreur de preparation du nettoyage : {}", e))?;
@@ -3119,16 +3128,21 @@ $ProgressPreference = 'SilentlyContinue'
 $WarningPreference = 'SilentlyContinue'
 $ids = '__IDS_JSON__' | ConvertFrom-Json
 $processed = 0
+$script:failed = 0
 
 function Clear-Children {
     param([string[]]$Paths, [string]$Filter = '*')
-    foreach ($path in $Paths) {
-        if (-not [string]::IsNullOrWhiteSpace($path) -and (Test-Path -LiteralPath $path)) {
-            try {
-                Get-ChildItem -LiteralPath $path -Filter $Filter -Force -ErrorAction SilentlyContinue |
-                    Remove-Item -Recurse -Force -ErrorAction SilentlyContinue
-            } catch {}
-        }
+    foreach ($path in ($Paths | Sort-Object -Unique)) {
+        if ([string]::IsNullOrWhiteSpace($path)) { continue }
+        try {
+            if (-not (Test-Path -LiteralPath $path -ErrorAction Stop)) { continue }
+            Get-ChildItem -LiteralPath $path -Filter $Filter -Force -ErrorAction Stop |
+                ForEach-Object {
+                    try {
+                        Remove-Item -LiteralPath $_.FullName -Recurse -Force -ErrorAction Stop
+                    } catch { $script:failed++ }
+                }
+        } catch { $script:failed++ }
     }
 }
 
@@ -3159,12 +3173,16 @@ foreach ($id in @($ids)) {
             $processed++
         }
         'recycle_bin' {
-            try { Clear-RecycleBin -Force -ErrorAction SilentlyContinue } catch {}
+            try { Clear-RecycleBin -Force -ErrorAction Stop } catch { $script:failed++ }
             $processed++
         }
     }
 }
 
+if ($script:failed -gt 0) {
+    Write-Output ("Nettoyage incomplet : {0} zone(s) tentee(s), {1} erreur(s). Certains elements peuvent deja avoir ete supprimes." -f $processed, $script:failed)
+    exit 1
+}
 Write-Output ("Nettoyage termine : {0} zone(s) traitee(s)." -f $processed)
 "#
     .replace("__IDS_JSON__", &escaped_ids);
@@ -3701,6 +3719,16 @@ mod tests {
         assert!(is_supported_windows_tweak_id("numlock_on_boot"));
         assert!(is_supported_windows_tweak_id("disable_mouse_acceleration"));
         assert!(!is_supported_windows_tweak_id("unknown_tweak"));
+    }
+
+    #[test]
+    fn cleanup_privilege_policy_matches_protected_zones() {
+        for id in SUPPORTED_CLEANUP_ITEM_IDS {
+            assert_eq!(
+                cleanup_item_requires_admin(id),
+                matches!(*id, "system_temp" | "prefetch" | "windows_update_cache")
+            );
+        }
     }
 
     #[test]
