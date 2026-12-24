@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { motion } from 'framer-motion'
-import { Activity, CheckCircle2, Cpu, HardDrive, RefreshCw, Shield, Wrench } from 'lucide-react'
+import { Activity, AlertTriangle, CheckCircle2, Cpu, HardDrive, RefreshCw, Shield, Wrench } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
-import { SystemDiagnostic } from '../types'
+import { SystemDiagnostic, HealthCheck } from '../types'
 import { showToast } from './ToastContainer'
 
 function MetricRing({
@@ -64,6 +64,9 @@ function MetricRing({
 
 export default function SystemDoctorView({ fixRequest = 0, onFixRequestHandled }: { fixRequest?: number; onFixRequestHandled?: () => void }) {
   const [diag, setDiag] = useState<SystemDiagnostic | null>(null)
+  const [checks, setChecks] = useState<HealthCheck[]>([])
+  const [checking, setChecking] = useState(false)
+  const [repairing, setRepairing] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
   const [fixing, setFixing] = useState(false)
   const fixingRef = useRef(false)
@@ -100,9 +103,39 @@ export default function SystemDoctorView({ fixRequest = 0, onFixRequestHandled }
     }
   }, [runDiagnostic])
 
+  const loadChecks = useCallback(async () => {
+    setChecking(true)
+    try {
+      setChecks(await invoke<HealthCheck[]>('get_system_health'))
+    } catch (e) {
+      console.error(e)
+      showToast(`Contrôles de santé indisponibles : ${e}`, 'error')
+    } finally {
+      setChecking(false)
+    }
+  }, [])
+
+  const handleHealthAction = async (action: string, label: string) => {
+    setRepairing(action)
+    try {
+      const message = await invoke<string>('run_health_action', { action })
+      showToast(message || `${label} terminé.`, 'success')
+      await loadChecks()
+    } catch (e) {
+      console.error(e)
+      showToast(`${label} impossible : ${e}`, 'error')
+    } finally {
+      setRepairing(null)
+    }
+  }
+
   useEffect(() => {
     runDiagnostic()
   }, [runDiagnostic])
+
+  useEffect(() => {
+    void loadChecks()
+  }, [loadChecks])
 
   useEffect(() => {
     if (fixRequest > handledRequest.current) {
@@ -192,6 +225,92 @@ export default function SystemDoctorView({ fixRequest = 0, onFixRequestHandled }
                 </div>
               ))}
             </div>
+          </div>
+        </section>
+
+        <section className="surface-strong p-5">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h3 className="font-heading text-base font-extrabold text-slate-950 dark:text-white">
+                Contrôles de santé
+              </h3>
+              <p className="mt-1 text-xs font-semibold text-slate-500">
+                Mesures en lecture seule, avec action corrective proposée quand elle existe.
+              </p>
+            </div>
+            <div className="flex gap-2">
+              <button onClick={loadChecks} disabled={checking} className="btn-secondary text-xs" type="button">
+                <RefreshCw className={`h-3.5 w-3.5 ${checking ? 'animate-spin' : ''}`} />
+                Actualiser
+              </button>
+              <button
+                onClick={() => handleHealthAction('system_repair', 'Réparation du système')}
+                disabled={repairing !== null}
+                className="btn-primary text-xs"
+                type="button"
+              >
+                {repairing === 'system_repair' ? (
+                  <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                ) : (
+                  <Wrench className="h-3.5 w-3.5" />
+                )}
+                Réparer le système (DISM + SFC)
+              </button>
+            </div>
+          </div>
+
+          <div className="mt-4 space-y-2">
+            {checks.length === 0 && !checking && (
+              <p className="text-sm font-semibold text-slate-500">Aucun contrôle disponible.</p>
+            )}
+            {checks.map(check => {
+              const tone =
+                check.severity === 'ok'
+                  ? 'border-success/30 bg-success/5'
+                  : check.severity === 'warning'
+                    ? 'border-warning/40 bg-warning/5'
+                    : 'border-error/40 bg-error/5'
+              const badge =
+                check.severity === 'ok' ? 'badge-success' : check.severity === 'warning' ? 'badge-warning' : 'badge-error'
+              return (
+                <div key={check.id} className={`rounded-lg border p-3 ${tone}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="flex items-center gap-2 text-sm font-extrabold text-slate-950 dark:text-white">
+                      {check.severity === 'ok' ? (
+                        <CheckCircle2 className="h-4 w-4 text-success" />
+                      ) : (
+                        <AlertTriangle className="h-4 w-4 text-warning" />
+                      )}
+                      {check.label}
+                    </span>
+                    <span className={badge}>
+                      {check.severity === 'ok' ? 'Nominal' : check.severity === 'warning' ? 'Vigilance' : 'Critique'}
+                    </span>
+                  </div>
+                  <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">{check.detail}</p>
+                  {check.recommendation && (
+                    <p className="mt-1 text-xs font-semibold text-slate-700 dark:text-slate-300">
+                      {check.recommendation}
+                    </p>
+                  )}
+                  {check.action && check.action_label && (
+                    <button
+                      onClick={() => handleHealthAction(check.action as string, check.action_label as string)}
+                      disabled={repairing !== null}
+                      className="btn-secondary mt-2 text-xs"
+                      type="button"
+                    >
+                      {repairing === check.action ? (
+                        <span className="h-3.5 w-3.5 animate-spin rounded-full border-2 border-current border-t-transparent" />
+                      ) : (
+                        <Wrench className="h-3.5 w-3.5" />
+                      )}
+                      {check.action_label}
+                    </button>
+                  )}
+                </div>
+              )
+            })}
           </div>
         </section>
 

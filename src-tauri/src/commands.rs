@@ -2401,6 +2401,16 @@ pub struct StartupEntry {
     pub kind: String,
     pub value_name: String,
     pub enabled: bool,
+    /// Chemin de l'exécutable ciblé, déduit de la commande.
+    pub target_path: String,
+    /// L'exécutable ciblé existe-t-il encore ?
+    pub target_exists: bool,
+    /// Éditeur signataire du binaire, lorsqu'il est signé.
+    pub publisher: String,
+    /// État de la signature Authenticode.
+    pub signature_status: String,
+    /// Entrée invalide : cible absente ou signature invalide.
+    pub invalid: bool,
 }
 
 #[derive(Debug, Serialize, Deserialize, Clone)]
@@ -2518,6 +2528,45 @@ function Get-StartupApprovedEnabled {
     return $true
 }
 
+function Get-TargetInfo {
+    param([string]$Command)
+
+    $exe = $null
+    if ($Command -match '^\s*"([^"]+\.exe)"') {
+        $exe = $Matches[1]
+    } elseif ($Command -match '^\s*([^\s"]+\.exe)') {
+        $exe = $Matches[1]
+    } elseif ($Command -match '^\s*"([^"]+)"') {
+        $exe = $Matches[1]
+    } elseif ($Command -match '^\s*([^\s"]+)') {
+        $exe = $Matches[1]
+    }
+
+    $exists = $false
+    if ($exe) {
+        try { $exists = Test-Path -LiteralPath $exe } catch { $exists = $false }
+    }
+
+    $publisher = ''
+    $signature = 'inconnu'
+    if ($exe -and $exists) {
+        try {
+            $sig = Get-AuthenticodeSignature -FilePath $exe -ErrorAction SilentlyContinue
+            if ($sig) {
+                $signature = [string]$sig.Status
+                if ($sig.SignerCertificate) { $publisher = [string]$sig.SignerCertificate.Subject }
+            }
+        } catch {}
+    }
+
+    [pscustomobject]@{
+        target_path = [string]$exe
+        target_exists = [bool]$exists
+        publisher = $publisher
+        signature_status = $signature
+    }
+}
+
 function Add-RunEntries {
     param([System.Collections.ArrayList]$Items, [string]$Root, [string]$Scope, [string]$Path, [string]$Kind)
     $fullPath = "$Root\$Path"
@@ -2526,6 +2575,8 @@ function Add-RunEntries {
         foreach ($prop in $props.PSObject.Properties) {
             if ($prop.Name -like 'PS*') { continue }
             $enabled = Get-StartupApprovedEnabled -Root $Root -Kind $Kind -ValueName $prop.Name
+            $target = Get-TargetInfo -Command ([string]$prop.Value)
+            $invalid = (-not $target.target_exists) -or ($target.signature_status -eq 'NotSigned' -and $target.target_exists)
             [void]$Items.Add([pscustomobject]@{
                 id = "$Scope|$Kind|$($prop.Name)"
                 name = [string]$prop.Name
@@ -2535,6 +2586,11 @@ function Add-RunEntries {
                 kind = $Kind
                 value_name = [string]$prop.Name
                 enabled = [bool]$enabled
+                target_path = [string]$target.target_path
+                target_exists = [bool]$target.target_exists
+                publisher = [string]$target.publisher
+                signature_status = [string]$target.signature_status
+                invalid = [bool]$invalid
             })
         }
     } catch {}
@@ -2549,6 +2605,7 @@ function Add-StartupFolderEntries {
             ForEach-Object {
                 $root = if ($Scope -eq 'HKLM') { 'HKLM:' } else { 'HKCU:' }
                 $enabled = Get-StartupApprovedEnabled -Root $root -Kind 'StartupFolder' -ValueName $_.Name
+                $target = Get-TargetInfo -Command ([string]$_.FullName)
                 [void]$Items.Add([pscustomobject]@{
                     id = "$Scope|StartupFolder|$($_.Name)"
                     name = [string]$_.BaseName
@@ -2558,6 +2615,11 @@ function Add-StartupFolderEntries {
                     kind = 'StartupFolder'
                     value_name = [string]$_.Name
                     enabled = [bool]$enabled
+                    target_path = [string]$target.target_path
+                    target_exists = [bool]$target.target_exists
+                    publisher = [string]$target.publisher
+                    signature_status = [string]$target.signature_status
+                    invalid = [bool](-not $target.target_exists)
                 })
             }
     } catch {}
@@ -2584,6 +2646,42 @@ pub async fn set_startup_entry_enabled(
     enabled: bool,
 ) -> Result<String, String> {
     let _permit = manager.try_exclusive()?;
+
+    // Sauvegarde de l'état précédent (valeur binaire StartupApproved) afin que
+    // la modification soit réversible depuis l'espace Historique.
+    let hive = if entry.scope.eq_ignore_ascii_case("HKLM") {
+        "HKEY_LOCAL_MACHINE"
+    } else {
+        "HKEY_CURRENT_USER"
+    };
+    let approved_subkey = match entry.kind.as_str() {
+        "RunOnce" => "RunOnce",
+        "StartupFolder" => "StartupFolder",
+        _ => "Run",
+    };
+    let approved_key = format!(
+        "Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\StartupApproved\\{}",
+        approved_subkey
+    );
+    let previous =
+        crate::registry::query_value(hive, &approved_key, &entry.value_name).unwrap_or(None);
+    let backup = crate::journal::BackupEntry::new(
+        "startup",
+        &format!(
+            "{} ({})",
+            entry.name,
+            if enabled { "activé" } else { "désactivé" }
+        ),
+        vec![crate::journal::BackupItem::Registry {
+            hive: hive.to_string(),
+            key: approved_key.clone(),
+            name: entry.value_name.clone(),
+            previous,
+        }],
+        Some("État de démarrage d'une entrée".to_string()),
+    );
+    crate::journal::append_backup(&backup)?;
+
     let entry_json = serde_json::to_string(&entry)
         .map_err(|e| format!("Erreur de preparation du demarrage : {}", e))?;
     let escaped_entry = escape_powershell_single_quoted(&entry_json);
@@ -2620,6 +2718,7 @@ Write-Output ("Demarrage mis a jour : {0}" -f $entry.name)
         "la mise a jour du demarrage",
     )
     .await
+    .map(|message| format!("{} Sauvegarde {} creee.", message, backup.id))
 }
 
 #[tauri::command]

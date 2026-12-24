@@ -253,6 +253,33 @@ export interface StartupEntry {
   kind: string
   value_name: string
   enabled: boolean
+  target_path: string
+  target_exists: boolean
+  publisher: string
+  signature_status: string
+  invalid: boolean
+}
+
+export interface WindowsService {
+  name: string
+  display_name: string
+  state: string
+  start_mode: string
+  start_name: string
+  path_name: string
+  description: string
+  critical: boolean
+  managed: boolean
+}
+
+export interface HealthCheck {
+  id: string
+  label: string
+  severity: 'ok' | 'warning' | 'error'
+  detail: string
+  recommendation: string
+  action: string | null
+  action_label: string | null
 }
 
 export interface ScheduledTaskEntry {

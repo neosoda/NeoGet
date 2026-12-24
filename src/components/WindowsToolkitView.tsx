@@ -1,20 +1,36 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { AppWindow, Clock3, Gauge, Lock, RefreshCw, Rocket, Search, ShieldCheck, Wrench } from 'lucide-react'
+import {
+  AlertTriangle,
+  AppWindow,
+  Clock3,
+  Gauge,
+  Lock,
+  Play,
+  Power,
+  RefreshCw,
+  Rocket,
+  Search,
+  ShieldCheck,
+  Square,
+  Wrench
+} from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
 import type {
   ScheduledTaskEntry,
   StartupEntry,
   TweakApplyResult,
   WindowsAppPackage,
+  WindowsService,
   WindowsTweak
 } from '../types'
 import { riskBadgeClass, riskLabel } from '../utils/format'
 import { showToast } from './ToastContainer'
 
-type ToolkitTab = 'tweaks' | 'apps' | 'startup' | 'tasks'
+type ToolkitTab = 'tweaks' | 'services' | 'apps' | 'startup' | 'tasks'
 
 const tabs: Array<{ id: ToolkitTab; label: string; icon: typeof Gauge }> = [
   { id: 'tweaks', label: 'Optimisations', icon: Gauge },
+  { id: 'services', label: 'Services', icon: Power },
   { id: 'apps', label: 'Apps Windows', icon: AppWindow },
   { id: 'startup', label: 'Démarrage', icon: Rocket },
   { id: 'tasks', label: 'Tâches planifiées', icon: Clock3 }
@@ -30,6 +46,7 @@ export default function WindowsToolkitView({
   const [activeTab, setActiveTab] = useState<ToolkitTab>('tweaks')
   const [tweaks, setTweaks] = useState<WindowsTweak[]>([])
   const [windowsApps, setWindowsApps] = useState<WindowsAppPackage[]>([])
+  const [services, setServices] = useState<WindowsService[]>([])
   const [startupEntries, setStartupEntries] = useState<StartupEntry[]>([])
   const [scheduledTasks, setScheduledTasks] = useState<ScheduledTaskEntry[]>([])
   const [loading, setLoading] = useState<Partial<Record<ToolkitTab, boolean>>>({})
@@ -65,6 +82,18 @@ export default function WindowsToolkitView({
     }
   }, [])
 
+  const fetchServices = useCallback(async () => {
+    setTabLoading('services', true)
+    try {
+      setServices(await invoke<WindowsService[]>('list_windows_services'))
+    } catch (e) {
+      console.error(e)
+      showToast(`Impossible de lister les services : ${e}`, 'error')
+    } finally {
+      setTabLoading('services', false)
+    }
+  }, [])
+
   const fetchStartupEntries = useCallback(async () => {
     setTabLoading('startup', true)
     try {
@@ -92,10 +121,11 @@ export default function WindowsToolkitView({
   useEffect(() => {
     setQuery('')
     if (activeTab === 'tweaks') void fetchTweaks()
+    if (activeTab === 'services') void fetchServices()
     if (activeTab === 'apps') void fetchWindowsApps()
     if (activeTab === 'startup') void fetchStartupEntries()
     if (activeTab === 'tasks') void fetchScheduledTasks()
-  }, [activeTab, fetchTweaks, fetchWindowsApps, fetchStartupEntries, fetchScheduledTasks])
+  }, [activeTab, fetchTweaks, fetchServices, fetchWindowsApps, fetchStartupEntries, fetchScheduledTasks])
 
   const tweaksByCategory = useMemo(() => {
     const groups = new Map<string, WindowsTweak[]>()
@@ -113,9 +143,12 @@ export default function WindowsToolkitView({
     return {
       apps: windowsApps.filter(app => match(app.name) || match(app.publisher)),
       startup: startupEntries.filter(entry => match(entry.name) || match(entry.command)),
-      tasks: scheduledTasks.filter(task => match(task.task_name) || match(task.task_path))
+      tasks: scheduledTasks.filter(task => match(task.task_name) || match(task.task_path)),
+      services: services.filter(
+        service => match(service.display_name) || match(service.name) || match(service.state)
+      )
     }
-  }, [query, windowsApps, startupEntries, scheduledTasks])
+  }, [query, windowsApps, startupEntries, scheduledTasks, services])
 
   const handleTweakToggle = async (tweak: WindowsTweak) => {
     const next = !tweak.enabled
@@ -128,6 +161,51 @@ export default function WindowsToolkitView({
       console.error(e)
       showToast(`Optimisation refusée : ${e}`, 'error')
       await fetchTweaks()
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleServiceStartMode = async (service: WindowsService, mode: 'auto' | 'manual') => {
+    setBusyId(service.name)
+    try {
+      const message = await invoke<string>('set_service_start_type', {
+        name: service.name,
+        startMode: mode
+      })
+      setServices(prev =>
+        prev.map(item => (item.name === service.name ? { ...item, start_mode: mode } : item))
+      )
+      showToast(message, 'success')
+    } catch (e) {
+      console.error(e)
+      showToast(`Modification refusée : ${e}`, 'error')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleServiceStart = async (service: WindowsService) => {
+    setBusyId(service.name)
+    try {
+      const message = await invoke<string>('start_windows_service', { name: service.name })
+      await fetchServices()
+      showToast(message, 'success')
+    } catch (e) {
+      showToast(`Démarrage impossible : ${e}`, 'error')
+    } finally {
+      setBusyId(null)
+    }
+  }
+
+  const handleServiceStop = async (service: WindowsService) => {
+    setBusyId(service.name)
+    try {
+      const message = await invoke<string>('stop_windows_service', { name: service.name })
+      await fetchServices()
+      showToast(message, 'success')
+    } catch (e) {
+      showToast(`Arrêt impossible : ${e}`, 'error')
     } finally {
       setBusyId(null)
     }
@@ -322,6 +400,87 @@ export default function WindowsToolkitView({
         </div>
       )}
 
+      {!isLoading && activeTab === 'services' && (
+        <div className="surface-strong p-5">
+          <p className="text-xs font-semibold text-slate-500">
+            Les services critiques du système sont protégés : leur démarrage, leur arrêt et leur type
+            de démarrage ne peuvent pas être modifiés depuis NeoGet.
+          </p>
+          {filtered.services.length === 0 && (
+            <p className="mt-3 text-sm font-semibold text-slate-500">Aucun service correspondant.</p>
+          )}
+          <div className="mt-4 space-y-2">
+            {filtered.services.map(service => (
+              <div
+                key={service.name}
+                className="rounded-lg border border-slate-200/70 p-3 dark:border-white/10"
+              >
+                <div className="flex flex-wrap items-start justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="text-sm font-extrabold text-slate-950 dark:text-white">
+                        {service.display_name || service.name}
+                      </span>
+                      {service.critical && (
+                        <span className="badge-warning">
+                          <Lock className="h-3 w-3" />
+                          Protégé
+                        </span>
+                      )}
+                      <span className={service.state === 'Running' ? 'badge-success' : 'badge-warning'}>
+                        {service.state}
+                      </span>
+                      <span className="badge-warning">
+                        {service.start_mode === 'auto' ? 'Automatique' : 'Manuel'}
+                      </span>
+                    </div>
+                    <p className="truncate font-mono text-[11px] text-slate-500">{service.name}</p>
+                    {service.description && (
+                      <p className="mt-1 line-clamp-2 text-xs leading-5 text-slate-600 dark:text-slate-400">
+                        {service.description}
+                      </p>
+                    )}
+                  </div>
+                  <div className="flex shrink-0 flex-wrap gap-2">
+                    <button
+                      onClick={() =>
+                        handleServiceStartMode(service, service.start_mode === 'auto' ? 'manual' : 'auto')
+                      }
+                      disabled={service.critical || busyId !== null}
+                      className="btn-secondary text-xs"
+                      type="button"
+                    >
+                      {service.start_mode === 'auto' ? 'Passer en manuel' : 'Passer en automatique'}
+                    </button>
+                    {service.state === 'Running' ? (
+                      <button
+                        onClick={() => handleServiceStop(service)}
+                        disabled={service.critical || busyId !== null}
+                        className="btn-secondary text-xs"
+                        type="button"
+                      >
+                        <Square className="h-3.5 w-3.5" />
+                        Arrêter
+                      </button>
+                    ) : (
+                      <button
+                        onClick={() => handleServiceStart(service)}
+                        disabled={service.critical || busyId !== null}
+                        className="btn-secondary text-xs"
+                        type="button"
+                      >
+                        <Play className="h-3.5 w-3.5" />
+                        Démarrer
+                      </button>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
+
       {!isLoading && activeTab === 'apps' && (
         <div className="surface-strong p-5">
           {filtered.apps.length === 0 && (
@@ -384,11 +543,28 @@ export default function WindowsToolkitView({
                 className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-slate-200/70 p-3 dark:border-white/10"
               >
                 <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{entry.name}</p>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <p className="truncate text-sm font-bold text-slate-900 dark:text-white">{entry.name}</p>
+                    {entry.invalid && (
+                      <span className="badge-error">
+                        <AlertTriangle className="h-3 w-3" />
+                        Entrée invalide
+                      </span>
+                    )}
+                  </div>
                   <p className="truncate font-mono text-[11px] text-slate-500">{entry.command}</p>
                   <p className="text-[11px] font-semibold text-slate-500">
                     {entry.location} — {entry.scope}
+                    {entry.publisher ? ` — ${entry.publisher}` : ''}
+                    {entry.signature_status && entry.signature_status !== 'inconnu'
+                      ? ` (signature : ${entry.signature_status})`
+                      : ''}
                   </p>
+                  {!entry.target_exists && entry.target_path && (
+                    <p className="text-[11px] font-semibold text-rose-600 dark:text-error">
+                      Cible introuvable : {entry.target_path}
+                    </p>
+                  )}
                 </div>
                 <button
                   onClick={() => handleStartupToggle(entry)}

@@ -1,8 +1,10 @@
 mod cleanup;
 mod commands;
+mod health;
 mod journal;
 mod operations;
 mod registry;
+mod services;
 mod storage;
 mod tweaks;
 mod util;
@@ -147,6 +149,12 @@ pub fn run() {
             storage::storage_delete_files,
             storage::storage_cancel,
             storage::storage_open_in_explorer,
+            services::list_windows_services,
+            services::set_service_start_type,
+            services::start_windows_service,
+            services::stop_windows_service,
+            health::get_system_health,
+            health::run_health_action,
             commands::restart_explorer_shell,
             commands::list_windows_app_packages,
             commands::remove_windows_app_package,

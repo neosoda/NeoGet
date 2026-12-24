@@ -30,6 +30,20 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) et le ve
 - Tableau de bord alimenté par des données réelles (volumes, ressources, opérations, dernière activité).
 - Suppression des données de démonstration hors runtime Tauri : plus aucune fonctionnalité simulée.
 
+### ⚙️ Services Windows (nouveau)
+- Liste complète des services (CIM) avec état, type de démarrage, compte de service et chemin du binaire.
+- Édition du type de démarrage (automatique / manuel), démarrage et arrêt, pour les services non critiques.
+- Liste explicite de services critiques protégés : toute modification les concernant est refusée côté backend, et la désactivation complète est interdite.
+- Sauvegarde du type de démarrage précédent, restaurable depuis l'espace Historique.
+
+### 🚀 Démarrage enrichi
+- Chemin de la cible, existence du binaire, éditeur signataire et état de signature pour chaque entrée de démarrage ; marqueur « entrée invalide » quand la cible a disparu.
+- La valeur `StartupApproved` précédente est sauvegardée avant écriture : la modification est réversible.
+
+### 🩺 System Doctor enrichi
+- Contrôles de santé en lecture seule avec sévérité (nominal / vigilance / critique), détail et recommandation : redémarrage en attente, santé des disques, protection en temps réel de Defender, service Windows Update, espace disque.
+- Actions correctives explicites sous droits administrateur : réparation DISM + SFC, analyse du disque (`chkdsk /scan`), réactivation de la protection en temps réel.
+
 ### 🔐 Sécurité
 - Règles nécessitant des privilèges refusées côté backend pour un utilisateur non élevé.
 - Suppression des constantes et commandes de nettoyage PowerShell héritées.

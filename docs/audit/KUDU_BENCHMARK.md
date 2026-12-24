@@ -81,10 +81,21 @@ handlers, pas ligne à ligne. L'audit est statique : aucun nettoyeur Kudu n'a é
 
 ## 6. Écarts restants (assumés)
 
-- Gestionnaire de services Windows avec base de connaissances de sécurité : non implémenté.
-- Enrichissement du gestionnaire de démarrage (éditeur, cible absente, état précédent) : non implémenté.
-- System Doctor : diagnostics enrichis (SMART, redémarrages en attente, SFC/DISM) non implémentés.
-- Historique du stockage et comparaison de snapshots : non implémentés.
 - Fermeture gracieuse des applications qui verrouillent des fichiers : non implémentée (les règles
   concernées sont simplement ignorées quand le processus tourne).
-- Version ARM64 : non étudiée au-delà du constat que la cible x64 reste prioritaire.
+- Historique du stockage et comparaison de snapshots : non implémentés.
+- Enrichissement du gestionnaire de démarrage au-delà de l'éditeur de commande : la cible absente,
+  l'éditeur signataire et l'état restaurable sont couverts, mais pas la modification de la
+  commande de démarrage elle-même.
+- System Doctor : la santé des disques, la protection en temps réel, le service Windows Update,
+  l'espace disque et le redémarrage en attente sont couverts ; les capteurs SMART détaillés
+  (température, secteurs défectueux), les redémarrages anticipés et l'historique réseau ne le
+  sont pas.
+
+## 7. Résultats de la seconde passe (services, démarrage, System Doctor)
+
+| Domaine | Kudu | NeoGet après la seconde passe |
+|---|---|---|
+| Services | Base de connaissances de sécurité (services critiques interdits), édition du type de démarrage, points de restauration système | Liste complète des services (CIM), édition du type de démarrage (auto / manuel), démarrage et arrêt, liste de services critiques explicitement protégés, sauvegarde du type de démarrage précédent restaurable depuis l'historique. La désactivation complète est refusée |
+| Démarrage | `StartupApproved` + alias + état précédent | Idem, enrichi : chemin de la cible, existence de la cible, éditeur signataire, état de signature, marqueur « entrée invalide », et sauvegarde de la valeur binaire `StartupApproved` avant toute écriture |
+| System Doctor | Surveillance continue, score, actions recommandées, correctifs en un clic | Contrôles de santé en lecture seule avec sévérité (nominal / vigilance / critique), recommandation et action corrective associée (DISM + SFC, `chkdsk /scan`, réactivation de Defender), toutes sous droits administrateur |

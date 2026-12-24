@@ -38,6 +38,11 @@ NeoGet est basé sur **Tauri 2.0**, alliant la puissance de **Rust** pour le bac
 - **Journal** : [`journal.rs`](../src-tauri/src/journal.rs) — reçus de nettoyage et sauvegardes système dans `%LOCALAPPDATA%\NeoGet`, avec empreinte SHA-256 vérifiée avant restauration.
 - **Empreintes** : [`util/sha256.rs`](../src-tauri/src/util/sha256.rs) — implémentation FIPS 180-4 sans dépendance, testée sur vecteurs officiels.
 
+### 6. Services, démarrage et santé système
+- **Services** : [`services.rs`](../src-tauri/src/services.rs) — inventaire CIM, édition du type de démarrage via `sc.exe`, liste de services critiques protégés, sauvegarde du type de démarrage précédent.
+- **Démarrage** : [`commands.rs`](../src-tauri/src/commands.rs) — inventaire enrichi (cible, éditeur signataire, signature), écriture `StartupApproved` précédée d'une sauvegarde.
+- **Santé système** : [`health.rs`](../src-tauri/src/health.rs) — contrôles en lecture seule, sévérité, recommandations et actions correctives (DISM + SFC, `chkdsk /scan`, Defender).
+
 ---
 
 ## Flux de données : File d'Opérations (`OperationManager`)
