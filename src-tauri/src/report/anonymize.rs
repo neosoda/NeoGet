@@ -81,6 +81,19 @@ impl Anonymizer {
         alias
     }
 
+    /// Mot trop courant pour être recherché dans du texte libre.
+    fn is_common(kind: &str, original: &str) -> bool {
+        match kind {
+            "label" | "group" | "policy" => true,
+            "network" => ["network", "réseau", "unidentified", "non identifié"]
+                .iter()
+                .any(|word| original.contains(word)),
+            "serial" => original.chars().count() < 6 || original.contains(' '),
+            "domain" => original == "workgroup",
+            _ => original.chars().count() < 3,
+        }
+    }
+
     /// Première passe : champs désignés comme sensibles.
     fn mask_fields(&mut self, key: &str, value: &mut Value) {
         match value {
@@ -101,7 +114,11 @@ impl Anonymizer {
                 .for_each(|item| self.mask_fields(key, item)),
             Value::String(text) => {
                 let Some(kind) = kind_of(key) else { return };
-                if text.is_empty() || (kind == "ip" && is_generic_address(text)) {
+                let placeholder = matches!(
+                    text.trim().to_lowercase().as_str(),
+                    "" | "none" | "0" | "default string" | "to be filled by o.e.m."
+                );
+                if placeholder || (kind == "ip" && is_generic_address(text)) {
                     return;
                 }
                 *text = match (kind, text.split_once('/')) {
@@ -152,10 +169,7 @@ impl Anonymizer {
         let mut known: Vec<(&str, &str)> = self
             .aliases
             .iter()
-            // Un libellé de volume ou de groupe est souvent un mot courant.
-            .filter(|((kind, original), _)| {
-                !matches!(*kind, "label" | "group" | "policy") && original.chars().count() >= 3
-            })
+            .filter(|((kind, original), _)| !Self::is_common(kind, original))
             .map(|((_, original), alias)| (original.as_str(), alias.as_str()))
             .collect();
         known.sort_by_key(|(original, _)| std::cmp::Reverse(original.len()));
@@ -197,7 +211,8 @@ fn replace_word(text: &str, word: &str, alias: &str) -> String {
         let end = i + target.len();
         let matches = end <= chars.len()
             && chars[i..end].iter().zip(&target).all(|(a, b)| same(*a, *b))
-            && (i == 0 || !chars[i - 1].is_alphanumeric())
+            // Le crochet ouvre un alias déjà posé.
+            && (i == 0 || !(chars[i - 1].is_alphanumeric() || chars[i - 1] == '['))
             && (end == chars.len() || !chars[end].is_alphanumeric());
         if matches {
             out.push_str(alias);
@@ -373,6 +388,27 @@ mod tests {
             "Storage saturé pour [account-1]"
         );
         assert_ne!(report["volumes"][0]["label"], "System");
+    }
+
+    #[test]
+    fn common_words_are_not_replaced_in_sentences() {
+        let mut report = json!({
+            "adapters": [{ "profile_name": "Network 2", "description": "Hyper-V Network Adapter" }],
+            "memory": [{ "serial_number": "None", "part_number": "None" }],
+            "accounts": [{ "account_name": "host" }],
+            "machine": { "host_name": "PC-1", "note": "PC-1 utilisé par host" }
+        });
+        Anonymizer::default().apply(&mut report);
+        assert_eq!(report["adapters"][0]["profile_name"], "[network-1]");
+        assert_eq!(
+            report["adapters"][0]["description"],
+            "Hyper-V Network Adapter"
+        );
+        assert_eq!(report["memory"][0]["part_number"], "None");
+        assert_eq!(
+            report["machine"]["note"],
+            "[host-1] utilisé par [account-1]"
+        );
     }
 
     #[test]

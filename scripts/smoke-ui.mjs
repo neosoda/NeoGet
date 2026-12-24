@@ -15,18 +15,25 @@ const app = spawn(exe, [], {
   env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: `--remote-debugging-port=${port}` }
 })
 
+let exited = null
+app.on('exit', code => (exited = code))
+
 async function connect() {
+  let last = ''
   for (let attempt = 0; attempt < 60; attempt++) {
     try {
       const browser = await chromium.connectOverCDP(`http://127.0.0.1:${port}`)
       const page = browser.contexts()[0]?.pages()[0]
       if (page) return page
-    } catch {
+      last = 'aucune page exposée'
+    } catch (error) {
       // L'application démarre encore.
+      last = String(error).split('\n')[0]
     }
+    if (exited !== null) throw new Error(`L'application s'est arrêtée (code ${exited}).`)
     await new Promise(done => setTimeout(done, 1000))
   }
-  throw new Error("L'application ne répond pas.")
+  throw new Error(`L'application ne répond pas : ${last}`)
 }
 
 const problems = []

@@ -1,7 +1,12 @@
 $os = Read-Part 'os' { Get-CimInstance Win32_OperatingSystem }
 $cs = Read-Part 'computer' { Get-CimInstance Win32_ComputerSystem }
 $cv = 'HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion'
-$firmware = Read-Part 'firmware_type' { Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control' 'PEFirmwareType' }
+$firmware = Read-Part 'firmware_type' {
+    $type = Get-RegValue 'HKLM:\SYSTEM\CurrentControlSet\Control' 'PEFirmwareType'
+    # Cette clé n'existe que sur un poste démarré en UEFI.
+    if (-not $type -and (Test-Path 'HKLM:\SYSTEM\CurrentControlSet\Control\SecureBoot\State')) { $type = 2 }
+    $type
+}
 $entra = Read-Part 'entra_joined' {
     $join = 'HKLM:\SYSTEM\CurrentControlSet\Control\CloudDomainJoin\JoinInfo'
     (Test-Path $join) -and @(Get-ChildItem $join).Count -gt 0

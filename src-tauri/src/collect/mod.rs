@@ -169,13 +169,17 @@ fn normalize(value: Value) -> Value {
                     return normalize(inner);
                 }
             }
+            // `ConvertTo-Json` rend l'absence de résultat par un objet vide.
+            if map.is_empty() {
+                return Value::Null;
+            }
             Value::Object(map.into_iter().map(|(k, v)| (k, normalize(v))).collect())
         }
         Value::Array(items) => Value::Array(
             items
                 .into_iter()
-                .filter(|item| !item.is_null())
                 .map(normalize)
+                .filter(|item| !item.is_null())
                 .collect(),
         ),
         other => other,
@@ -378,6 +382,13 @@ mod tests {
         }));
         assert_eq!(result.data["disks"], json!([{ "a": 1 }]));
         assert_eq!(result.status, SectionStatus::Ok);
+    }
+
+    #[test]
+    fn empty_objects_are_missing_values() {
+        let result = section(json!({ "data": { "tpm": {}, "disks": [{}], "x": 1 } }));
+        assert!(result.data["tpm"].is_null());
+        assert_eq!(result.data["disks"], json!([]));
     }
 
     #[test]

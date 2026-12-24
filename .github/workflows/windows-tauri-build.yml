@@ -92,7 +92,13 @@ jobs:
 
       - name: Interface smoke test
         if: ${{ !cancelled() }}
+        shell: pwsh
         run: |
+          # WebView2 ignore la variable d'environnement d'un processus élevé :
+          # le port de test passe par une stratégie, sur ce runner éphémère.
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name 'NeoGet.exe' -Value '--remote-debugging-port=9333' -Force | Out-Null
           npm install --no-save --no-audit --no-fund playwright-core@1
           node scripts/smoke-ui.mjs ./NeoGet.exe ./smoke
 

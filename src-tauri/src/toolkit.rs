@@ -236,11 +236,18 @@ function Add-StartupFolderEntries {
     if (-not (Test-Path -LiteralPath $Path)) { return }
     try {
         Get-ChildItem -LiteralPath $Path -Force -ErrorAction SilentlyContinue |
-            Where-Object { -not $_.PSIsContainer } |
+            Where-Object { -not $_.PSIsContainer -and $_.Name -ne 'desktop.ini' } |
             ForEach-Object {
                 $root = if ($Scope -eq 'HKLM') { 'HKLM:' } else { 'HKCU:' }
                 $enabled = Get-StartupApprovedEnabled -Root $root -Kind 'StartupFolder' -ValueName $_.Name
-                $target = Get-TargetInfo -Command ([string]$_.FullName)
+                $launched = [string]$_.FullName
+                if ($_.Extension -eq '.lnk') {
+                    try {
+                        $resolved = (New-Object -ComObject WScript.Shell).CreateShortcut($launched).TargetPath
+                        if ($resolved) { $launched = [string]$resolved }
+                    } catch {}
+                }
+                $target = Get-TargetInfo -Command ('"{0}"' -f $launched)
                 [void]$Items.Add([pscustomobject]@{
                     id = "$Scope|StartupFolder|$($_.Name)"
                     name = [string]$_.BaseName

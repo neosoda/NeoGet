@@ -30,6 +30,7 @@ NeoGet devient une suite de gestion, de diagnostic et de maintenance Windows, et
 - La progression des installations WinGet était estimée par une minuterie.
 - Activer ou désactiver une entrée de démarrage effaçait l'état enregistré des autres entrées.
 - Les entrées de démarrage dont le chemin contient des espaces ou des variables étaient déclarées invalides.
+- L'analyse du stockage refusait la racine d'un volume, sa cible par défaut.
 - Le service Windows Update, arrêté au repos, était signalé comme une anomalie.
 - La page Paramètres affichait une version et une licence erronées, et un dossier d'installation sans effet.
 - Le Starter Pack affichait « WinGet OK » sans vérification.
