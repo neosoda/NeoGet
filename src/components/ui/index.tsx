@@ -90,7 +90,7 @@ export function Issues({ issues, isAdmin }: { issues: SectionIssue[]; isAdmin: b
         <ul className="muted-text mt-1 space-y-0.5">
           {issues.map(issue => (
             <li key={issue.scope} title={issue.message}>
-              {fieldLabel(issue.scope)} : {reason[issue.code] ?? reason.error}
+              {t('{label} : {value}', { label: fieldLabel(issue.scope), value: reason[issue.code] ?? reason.error })}
             </li>
           ))}
         </ul>

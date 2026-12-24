@@ -83,7 +83,7 @@ export default function NetworkToolsView() {
       {busy && <Loading label={tool === 'traceroute' ? t('Mesure de chaque saut, jusqu’à deux minutes…') : t('Test en cours…')} />}
       {error && <ErrorNote message={error} />}
       {result && (
-        <Panel title={`${t(tools[result.tool].label)} : ${result.target}`}>
+        <Panel title={t('{label} : {value}', { label: t(tools[result.tool].label), value: result.target })}>
           <DataTable rows={result.rows} columns={[...tools[result.tool].columns]} empty={t('Aucune réponse pour cette requête.')} />
         </Panel>
       )}

@@ -1,4 +1,5 @@
 {
+  "{label} : {value}": "{label}: {value}",
  " (signature : {signature_status})": " (signature: {signature_status})",
  "% utilisé": "% used",
  "). Ils ne peuvent que réduire le périmètre nettoyé.": "). They can only narrow what gets cleaned.",
