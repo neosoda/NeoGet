@@ -329,6 +329,7 @@ export default function WindowsToolkitView({ isAdmin }: WindowsToolkitViewProps)
   const [busyId, setBusyId] = useState<string | null>(null)
   const [query, setQuery] = useState('')
   const [confirmPackage, setConfirmPackage] = useState<string | null>(null)
+  const [confirmCleanup, setConfirmCleanup] = useState(false)
 
   const setTabLoading = (tab: ToolkitTab, value: boolean) => {
     setLoading(prev => ({ ...prev, [tab]: value }))
@@ -352,6 +353,7 @@ export default function WindowsToolkitView({ isAdmin }: WindowsToolkitViewProps)
   }
 
   const fetchCleanupItems = async () => {
+    setConfirmCleanup(false)
     setTabLoading('cleanup', true)
     try {
       if (!isTauriRuntime()) {
@@ -461,11 +463,12 @@ export default function WindowsToolkitView({ isAdmin }: WindowsToolkitViewProps)
     )
   }, [query, scheduledTasks])
 
-  const cleanupTotal = useMemo(() => {
-    return cleanupItems
-      .filter(item => item.selected)
-      .reduce((acc, item) => acc + item.size_bytes, 0)
-  }, [cleanupItems])
+  const selectedCleanupItems = useMemo(() => cleanupItems.filter(item => item.selected && (!item.requires_admin || isAdmin)), [cleanupItems, isAdmin])
+  const cleanupTotal = selectedCleanupItems.reduce((acc, item) => acc + item.size_bytes, 0)
+
+  useEffect(() => {
+    setConfirmCleanup(false)
+  }, [cleanupItems, isAdmin, activeTab])
 
   const tweaksByCategory = useMemo(() => {
     return tweaks.reduce<Record<string, WindowsTweak[]>>((acc, tweak) => {
@@ -522,12 +525,18 @@ export default function WindowsToolkitView({ isAdmin }: WindowsToolkitViewProps)
   }
 
   const handleClean = async () => {
-    const ids = cleanupItems.filter(item => item.selected).map(item => item.id)
+    if (busyId || loading.cleanup) return
+    const ids = selectedCleanupItems.map(item => item.id)
     if (ids.length === 0) {
       showToast('Sélectionnez au moins une zone à nettoyer.', 'error')
       return
     }
 
+    if (!confirmCleanup) {
+      setConfirmCleanup(true)
+      return
+    }
+    setConfirmCleanup(false)
     setBusyId('cleanup')
     try {
       if (!isTauriRuntime()) {
@@ -541,6 +550,7 @@ export default function WindowsToolkitView({ isAdmin }: WindowsToolkitViewProps)
     } catch (e) {
       console.error(e)
       showToast(`Nettoyage incomplet : ${e}`, 'error')
+      await fetchCleanupItems()
     } finally {
       setBusyId(null)
     }
@@ -736,7 +746,7 @@ export default function WindowsToolkitView({ isAdmin }: WindowsToolkitViewProps)
                   <input
                     type="checkbox"
                     checked={item.selected && !locked}
-                    disabled={locked}
+                    disabled={locked || busyId === 'cleanup' || loading.cleanup}
                     onChange={e => setCleanupItems(prev => prev.map(current =>
                       current.id === item.id ? { ...current, selected: e.target.checked } : current
                     ))}
@@ -777,19 +787,25 @@ export default function WindowsToolkitView({ isAdmin }: WindowsToolkitViewProps)
             </div>
 
             <div className="mt-4 grid grid-cols-2 gap-2">
-              <button onClick={fetchCleanupItems} disabled={loading.cleanup} className="btn-secondary px-3 text-xs" type="button">
+              <button onClick={fetchCleanupItems} disabled={loading.cleanup || busyId === 'cleanup'} className="btn-secondary px-3 text-xs" type="button">
                 <RefreshCw className={`h-4 w-4 ${loading.cleanup ? 'animate-spin' : ''}`} />
                 Scanner
               </button>
-              <button onClick={handleClean} disabled={busyId === 'cleanup'} className="btn-primary px-3 text-xs" type="button">
+              <button onClick={handleClean} disabled={Boolean(busyId) || loading.cleanup || selectedCleanupItems.length === 0} className="btn-primary px-3 text-xs" type="button">
                 {busyId === 'cleanup' ? (
                   <span className="h-4 w-4 animate-spin rounded-full border-2 border-current border-t-transparent" />
                 ) : (
                   <Wrench className="h-4 w-4" />
                 )}
-                Nettoyer
+                {confirmCleanup ? 'Confirmer' : 'Nettoyer'}
               </button>
             </div>
+            {confirmCleanup && (
+              <div role="alert" className="mt-3 space-y-2 rounded-lg border border-warning/40 p-3 text-xs text-slate-700 dark:text-slate-300">
+                <p>Supprimer les fichiers de {selectedCleanupItems.length} zone(s) sélectionnée(s) ? Cette opération peut être irréversible. L’espace affiché est une estimation.</p>
+                <button onClick={() => setConfirmCleanup(false)} className="btn-secondary w-full px-3 py-2 text-xs" type="button">Annuler</button>
+              </div>
+            )}
           </div>
         </aside>
       </div>
@@ -974,7 +990,7 @@ export default function WindowsToolkitView({ isAdmin }: WindowsToolkitViewProps)
     tasks: 'tâches planifiées'
   }[activeTab]
 
-  const totalCleanupBytes = cleanupItems.reduce((acc, item) => acc + (item.selected ? item.size_bytes : 0), 0)
+  const totalCleanupBytes = cleanupTotal
   const enabledTweaksCount = tweaks.filter(item => item.enabled).length
   const totalTweaksCount = tweaks.length || previewTweaks.length
 
