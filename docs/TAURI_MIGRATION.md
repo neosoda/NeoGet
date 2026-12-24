@@ -25,7 +25,7 @@ Maintenant:
 ## Fichiers de reference
 
 - Frontend: `src/`
-- Backend: `src-tauri/src/commands.rs`
+- Backend: `src-tauri/src/winget.rs`
 - Configuration Tauri: `src-tauri/tauri.conf.json`
 - ACL/capabilities: `src-tauri/capabilities/default.json`
 

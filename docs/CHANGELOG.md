@@ -4,6 +4,45 @@ Tous les changements importants de ce projet sont documentés dans ce fichier.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) et le versioning suit [Semantic Versioning](https://semver.org/).
 
+## [3.0.0] — 2026-12-24
+
+NeoGet devient une suite de gestion, de diagnostic et de maintenance Windows, et reprend les fonctions de NeoTech Toolkit.
+
+### Ajouté
+- **15 collecteurs en lecture seule** partagés par l'interface, les rapports et la ligne de commande : système, matériel, stockage, pilotes, réseau, connexions, sécurité, mises à jour, performances, alimentation, services, démarrage, tâches, événements, logiciels.
+- **Constats** avec cinq états distincts : critique, à corriger, inconnu, non applicable, conforme.
+- **Rapports** HTML autonome, JSON et TXT, avec sélection des catégories et mode anonymisé.
+- **Ligne de commande** : `audit`, `repairs`, `repair`, codes de sortie pour les RMM.
+- **13 réparations** avec sortie en direct et progression annoncée par l'outil, interruptibles quand elles ne modifient rien.
+- **Tests réseau** : ping, traceroute, résolution DNS, port TCP.
+- **Outils Windows** : accès aux consoles réellement présentes sur l'édition installée.
+- **Interface en français et en anglais**, selon la langue de Windows ou au choix.
+- Installation de WinGet proposée lorsqu'il est absent.
+
+### Modifié
+- Navigation en dix sections, avec onglets. Pages chargées à la demande.
+- System Doctor est remplacé par le tableau de bord et la section Réparation.
+- `commands.rs` est découpé en `winget`, `toolkit`, `system` et `exec`.
+- Le démarrage couvre aussi les entrées 32 bits (`WOW6432Node`).
+
+### Corrigé
+- Le diagnostic affichait 16 Go de RAM et 250 Go de disque quand la lecture échouait.
+- La progression des installations WinGet était estimée par une minuterie.
+- Activer ou désactiver une entrée de démarrage effaçait l'état enregistré des autres entrées.
+- Les entrées de démarrage dont le chemin contient des espaces ou des variables étaient déclarées invalides.
+- Le service Windows Update, arrêté au repos, était signalé comme une anomalie.
+- La page Paramètres affichait une version et une licence erronées, et un dossier d'installation sans effet.
+- Le Starter Pack affichait « WinGet OK » sans vérification.
+
+### Sécurité
+- Les apostrophes typographiques, que PowerShell traite comme des délimiteurs, sont désormais échappées.
+- Le paquet WinGet téléchargé n'est installé que si sa signature Microsoft est valide.
+- À l'échéance d'un délai, tout l'arbre de processus est arrêté.
+- Politique de contenu et permissions Tauri réduites au nécessaire ; polices distantes retirées.
+- Les secrets passés en argument d'une commande sont masqués dans tous les rapports.
+
+---
+
 ## [2.4.0] — 2026-12-24
 
 ### 🧹 Centre de nettoyage sécurisé (nouveau)

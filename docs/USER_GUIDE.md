@@ -1,8 +1,6 @@
-# Guide de l'utilisateur — NeoGet 2.4
+# Guide de l'utilisateur — NeoGet 3.0
 
-NeoGet réunit la gestion de logiciels (WinGet) et l'entretien de Windows (nettoyage, stockage,
-optimisations, diagnostics) dans une seule application desktop. Ce guide couvre l'installation, la
-première utilisation, les fonctions principales, le dépannage et les questions fréquentes.
+NeoGet réunit la gestion des logiciels, le diagnostic, la sécurité, l'optimisation et la réparation de Windows. Ce guide couvre l'installation, les fonctions principales, le dépannage et les questions fréquentes.
 
 ---
 
@@ -39,7 +37,8 @@ NeoGet démarre **sans** privilèges élevés. Certaines opérations les demande
 | Nettoyage des zones utilisateur, navigateurs, caches de développement | Non |
 | Nettoyage du cache Windows Update, des journaux système, maintenance DISM | **Administrateur** |
 | Modification du type de démarrage d'un service | **Administrateur** |
-| Actions correctives du System Doctor (DISM, SFC, chkdsk) | **Administrateur** |
+| Réparations SFC, DISM, chkdsk, Windows Update, Winsock et TCP/IP | **Administrateur** |
+| Lire le TPM, les compteurs SMART et l'état de SMBv1 | **Administrateur** |
 
 Quand une règle exige des privilèges et que l'application ne les a pas, elle est grisée et
 l'explication s'affiche dans l'interface.
@@ -48,13 +47,11 @@ l'explication s'affiche dans l'interface.
 
 ## 2. Première utilisation
 
-1. **Tableau de bord** — un état réel du poste s'affiche : volumes, mémoire, opérations en cours,
-   nombre de sauvegardes restaurables, dernier nettoyage.
-2. **Starter Pack** — une sélection de logiciels de base. Cochez, ajoutez au panier, installez.
-3. **Nettoyage** — cliquez sur « Analyser » : le catalogue de règles mesure l'occupation de chaque
-   zone. Rien n'est supprimé avant votre confirmation.
-4. **System Doctor** — les contrôles de santé précisent ce qui va bien et ce qui mérite une
-   action.
+1. **Tableau de bord** : la liste « À traiter » regroupe les anomalies détectées, chacune avec un accès direct à sa correction.
+2. **Relancer en administrateur**, en bas à gauche, complète les contrôles restés sans réponse.
+3. **Rapports** : lancez un audit complet et exportez-le avant toute intervention.
+
+La recherche (`Ctrl K`) ouvre n'importe quelle page. La langue et le thème se changent dans les paramètres et l'en-tête.
 
 ### Deux réflexes utiles
 
@@ -81,7 +78,7 @@ l'explication s'affiche dans l'interface.
 - **Exclusions** : un motif de chemin ou de nom (`C:\Users\moi\Documents\*`) ne peut que réduire le
   périmètre nettoyé.
 
-> Les fichiers supprimés ne sont pas restaurables. Seuls les *réglages* système dispose d'une
+> Les fichiers supprimés ne sont pas restaurables. Seuls les *réglages* système disposent d'une
 > sauvegarde.
 
 ### 3.2 Stockage
@@ -112,22 +109,35 @@ l'explication s'affiche dans l'interface.
   entrées dont la cible a disparu sont signalées.
 - **Tâches planifiées** : activation et désactivation.
 
-### 3.4 System Doctor
+### 3.4 Constats
 
-Contrôles en lecture seule, chacun avec une sévérité (nominal, vigilance, critique), un détail et
-une recommandation :
+| État | Signification |
+|---|---|
+| Critique | Protection absente, panne annoncée ou risque immédiat |
+| À corriger | Écart à traiter, sans urgence |
+| Inconnu | Windows n'a pas fourni l'information : ce n'est pas une conformité |
+| Non applicable | Le contrôle n'a pas de sens sur ce poste |
+| Conforme | Vérifié et satisfaisant |
 
-- Redémarrage en attente (clé de registre CBS / Windows Update).
-- Santé des disques (état SMART agrégé).
-- Protection en temps réel de Microsoft Defender.
-- État du service Windows Update.
-- Espace disque système.
+### 3.5 Réparation
 
-Actions correctives disponibles : réparation DISM + SFC, analyse du disque (`chkdsk /scan`),
-réactivation de Defender. Elles exigent des droits administrateur et peuvent durer plusieurs
-minutes.
+Chaque réparation affiche sa commande, son niveau de risque et les droits requis. Une vérification en lecture seule peut être interrompue ; une réparation qui modifie le système va à son terme.
 
-### 3.5 Historique
+Ordre conseillé si Windows se comporte mal : *Analyser le magasin de composants*, *Réparer le magasin de composants*, puis *Réparer les fichiers système*.
+
+**Réinitialiser TCP/IP efface les adresses statiques.** Exportez d'abord un rapport réseau.
+
+### 3.6 Rapports
+
+- Fichiers enregistrés dans `Documents\NeoGet`.
+- Le mode anonymisé remplace noms de poste et de compte, adresses, SSID et numéros de série par des alias, et retire le texte des événements. Relisez toujours un rapport avant de le partager.
+- Les clés de récupération BitLocker ne sont jamais lues.
+
+### 3.7 Réseau
+
+Interfaces, connexions et voisins sont en lecture seule. L'onglet *Tests* lance un ping, un traceroute, une résolution DNS ou un test de port vers la cible saisie.
+
+### 3.8 Historique
 
 - **Reçus de nettoyage** : date, volume supprimé, volume estimé, erreurs, détail par règle.
 - **Sauvegardes système** : chaque optimisation appliquée est listée et restaurable, individuellement
@@ -142,9 +152,9 @@ minutes.
 | « Aucune règle sélectionnée » | Rien n'est coché, ou les règles exigeant l'administrateur sont verrouillées | Relancez l'analyse ; cochez une règle à risque faible |
 | Une règle reste « indisponible » | Application encore ouverte (navigateur, jeu) ou dossier absent | Fermez l'application indiquée, relancez l'analyse |
 | Le nettoyage ne libère rien | Fichiers verrouillés ou en cours d'utilisation | Le bilan indique les éléments ignorés : fermez l'application concernée et relancez |
-| « Droits administrateur requis » | Opération système protégée | Relancez NeoGet en administrateur depuis le menu contextuel de l'icône |
-| La recherche WinGet ne renvoie rien | Sources WinGet désynchronisées | System Doctor → « Réparer WinGet » |
-| Un service refuse la modification | Service critique protégé | Aucune contournement n'est proposé, par conception |
+| « Droits administrateur requis » | Opération système protégée | Relancez NeoGet en administrateur avec le bouton en bas à gauche |
+| La recherche WinGet ne renvoie rien | Sources WinGet désynchronisées | Réparation → « Réparer les sources WinGet » |
+| Un service refuse la modification | Service critique protégé | Aucun contournement n'est proposé, par conception |
 | L'analyse du stockage s'interrompt | Volume très volumineux ou délai maximal | Analysez un sous-dossier plutôt que la racine du lecteur |
 
 ### Journaux
@@ -192,4 +202,4 @@ ARM64 n'est publiée : la cible x64 reste la référence.
 - Aucun compte, aucun envoi de données vers un serveur NeoGet.
 - Les journaux, reçus et sauvegardes restent dans `%LOCALAPPDATA%\NeoGet`.
 - Les accès réseau servent au téléchargement des paquets via WinGet et aux commandes de
-  maintenance Windows qui interrogent les services en ligne.
+  maintenance Windows qui interrogent les services en ligne (Windows Update, DISM).

@@ -51,3 +51,11 @@ This notice is kept for traceability and courtesy; it imposes no license obligat
 `reg.exe`, `tasklist.exe`, `explorer.exe`, `powercfg.exe`, `schtasks.exe`, `sc.exe`, `Dism.exe`
 and the native cmdlets `Clear-RecycleBin` / `Delete-DeliveryOptimizationCache` are Microsoft
 Windows components, used through direct process arguments (no shell interpolation).
+
+## NeoTech Toolkit (v3.0.0)
+
+NeoGet 3.0 replaces [NeoTech Toolkit](https://github.com/neosoda/NeoTech-Toolkit), Copyright (c) 2026 TechSentinel - Neo Soda, by the same author. Its features were rewritten for NeoGet's Rust and PowerShell collectors. The WPF interface, console menu, BAT launchers, PS2EXE build and self-signed certificate tooling were not imported.
+
+No Kudu code was added in v3.0.0.
+
+Additional Windows components invoked at runtime: `powershell.exe`, `sfc.exe`, `chkdsk.exe`, `ipconfig.exe`, `netsh.exe`, `taskkill.exe` and the administration consoles listed in `src-tauri/src/system.rs`.

@@ -39,7 +39,7 @@ avant toute restauration.
 
 - **NSIS** (par défaut) : installateur `-setup.exe`, installation pour l'utilisateur courant.
   Prend en charge les installations par utilisateur et par machine selon les options NSIS.
-- **WebView2** : embarqué par défaut (runtime Evergreen fourni par Windows 10 1803+ et Windows 11).
+- **WebView2** : runtime Evergreen fourni par Windows 11 et les Windows 10 à jour ; l'installateur le télécharge s'il manque.
   Aucune dépendance supplémentaire n'est nécessaire sur les postes cibles.
 
 ## 4. Cible ARM64 — état de l'étude
@@ -52,7 +52,7 @@ identifiés :
 | Chaîne de compilation | Il faut installer les outils « MSVC v143 – VS 2022 C++ ARM64 build tools » et `rustup target add aarch64-pc-windows-msvc`, puis `npm run tauri build -- --target aarch64-pc-windows-msvc` |
 | Installateur NSIS | L'installateur reste en x86 et s'exécute par émulation sur un poste ARM64 ; le binaire de l'application, lui, est natif ARM64. C'est un comportement documenté de Tauri |
 | WebView2 | Le runtime WebView2 est fourni par le système sur Windows 11 (y compris ARM64) ; sur Windows 10 ARM64, la disponibilité dépend de la version |
-| Dépendances Rust | Aucune dépendance à code natif C n'a été ajoutée : `serde`, `tokio`, `chrono`, `tauri` compilent pour `aarch64-pc-windows-msvc`. Les accès système passent par `reg.exe`, `tasklist.exe`, `explorer.exe` et les cmdlets PowerShell, qui sont indépendants de l'architecture |
+| Dépendances Rust | Aucune dépendance à code natif C n'a été ajoutée : `serde`, `tokio`, `tauri` compilent pour `aarch64-pc-windows-msvc`. Les accès système passent par `reg.exe`, `tasklist.exe`, `explorer.exe` et les cmdlets PowerShell, qui sont indépendants de l'architecture |
 | WinGet | WinGet est conscient de l'architecture : les paquets proposés dépendent de l'architecture du poste, sans impact sur NeoGet |
 | Effort restant | Ajouter une étape CI ARM64 et un second fichier d'empreintes ; vérifier le comportement du nettoyage sur un poste ARM64 réel |
 
@@ -64,7 +64,8 @@ est industriel (CI et machine de test), pas technique.
 
 1. `npm test`, `npm run build`, `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`,
    `cargo test --locked`.
-2. Tests manuels sur VM jetable : utilisateur standard, puis administrateur ; fichiers verrouillés ;
+2. `scripts/smoke-cli.ps1` et `scripts/smoke-ui.mjs` sur le binaire final, en lecture seule (également exécutés par la CI).
+3. Tests manuels sur VM jetable : utilisateur standard, puis administrateur ; fichiers verrouillés ;
    point de jonction ; service critique ; entrée de démarrage dont la cible a disparu.
-3. Comparaison des empreintes `SHA256SUMS.txt` avec les artefacts publiés.
-4. Publication des notes de version issues de `docs/CHANGELOG.md`.
+4. Comparaison des empreintes `SHA256SUMS.txt` avec les artefacts publiés.
+5. Publication des notes de version issues de `docs/CHANGELOG.md`.

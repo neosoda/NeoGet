@@ -33,9 +33,10 @@ const existing = candidates
   .sort((a, b) => b.modified - a.modified)
 
 if (existing.length === 0) {
-  console.warn(
-    `Warning: release executable not found. Looked in:\n${candidates.join('\n')}`,
+  console.error(
+    `Release executable not found. Looked in:\n${candidates.join('\n')}`,
   )
+  process.exitCode = 1
 } else {
   const { candidate } = existing[0]
   copyFileSync(candidate, resolve('NeoGet.exe'))

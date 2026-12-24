@@ -58,33 +58,33 @@ jobs:
       - name: Rust fmt check
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
         env:
-          CARGO_TARGET_DIR: src-tauri/target
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
 
       - name: Rust clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
         env:
-          CARGO_TARGET_DIR: src-tauri/target
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
 
       - name: Rust check
         run: cargo check --manifest-path src-tauri/Cargo.toml --locked
         env:
-          CARGO_TARGET_DIR: src-tauri/target
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
 
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
         env:
-          CARGO_TARGET_DIR: src-tauri/target
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
 
       # Interroge réellement le poste : un collecteur sans aucune donnée échoue.
       - name: System collectors on a real Windows host
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked -- --ignored --nocapture every_collector_answers
         env:
-          CARGO_TARGET_DIR: src-tauri/target
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
 
       - name: Build Tauri app
         run: npm run tauri:build
         env:
-          CARGO_TARGET_DIR: src-tauri/target
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
 
       - name: CLI smoke test
         shell: pwsh
