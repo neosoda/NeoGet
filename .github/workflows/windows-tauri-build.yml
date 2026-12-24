@@ -6,6 +6,11 @@ on:
       - main
   pull_request:
 
+# rustsec/audit-check publie son résultat sous forme de check run.
+permissions:
+  contents: read
+  checks: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
