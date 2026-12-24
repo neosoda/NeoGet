@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
-import { Code2, Database, Languages, RefreshCw, Settings, ShieldCheck, SlidersHorizontal, Wrench } from 'lucide-react'
+import { Code2, Database, Languages, RefreshCw, Settings, ShieldCheck, Wrench } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
 import { CartItem, UpgradeResult, WinGetSource } from '../types'
 import { showToast } from './ToastContainer'
@@ -206,9 +206,6 @@ export default function SettingsView({ onUpgradeBatch, hasActiveOperations }: { 
               {t('Ajustez le mode d\'installation, la langue et les catalogues de logiciels.')}
             </p>
           </div>
-          <div className="flex h-11 w-11 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent">
-            <SlidersHorizontal className="h-5 w-5" />
-          </div>
         </div>
       </div>
 
@@ -273,11 +270,11 @@ export default function SettingsView({ onUpgradeBatch, hasActiveOperations }: { 
               <div className="grid gap-3 md:grid-cols-2">
                 <label className="flex items-center gap-2 rounded-lg border border-slate-200/70 bg-slate-50 px-3 py-2 text-sm font-semibold dark:border-white/10 dark:bg-white/[0.04]">
                   <input type="checkbox" checked={includeUnknown} onChange={e => setIncludeUnknown(e.target.checked)} />
-                  {t('Inclure inconnus (`--include-unknown`)')}
+                  {t('Inclure les paquets de version inconnue (--include-unknown)')}
                 </label>
                 <label className="flex items-center gap-2 rounded-lg border border-slate-200/70 bg-slate-50 px-3 py-2 text-sm font-semibold dark:border-white/10 dark:bg-white/[0.04]">
                   <input type="checkbox" checked={forceUpgrade} onChange={e => setForceUpgrade(e.target.checked)} />
-                  {t('Forcer upgrades (`--force`)')}
+                  {t('Forcer les mises à jour (--force)')}
                 </label>
               </div>
 

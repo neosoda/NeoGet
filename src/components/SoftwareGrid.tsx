@@ -1,33 +1,12 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
-import {
-  Check,
-  Cloud,
-  Code2,
-  Cpu,
-  Database,
-  Download,
-  FileText,
-  Filter,
-  Gamepad2,
-  Globe2,
-  Lock,
-  MessageCircle,
-  Minus,
-  Package,
-  Palette,
-  PlayCircle,
-  Plus,
-  Search,
-  ShieldCheck,
-  Sparkles,
-  Zap
-} from 'lucide-react'
+import { Check, Cloud, Code2, Cpu, Database, Download, FileText, Gamepad2, Globe2, Lock, MessageCircle, Minus, Package, Palette, PlayCircle, Plus, Search, Zap } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
 import softwareData from '../../software.json'
 import { Category, WinGetResult, CartItem, Software } from '../types'
 import { errorText, t } from '../i18n'
+import { PageHeader } from './ui'
 
 interface SoftwareGridProps {
   darkMode?: boolean
@@ -135,101 +114,6 @@ function SkeletonCard() {
   )
 }
 
-function CatalogRail({
-  categories,
-  cart,
-  totalApps,
-  mode
-}: {
-  categories: Category[]
-  cart: CartItem[]
-  totalApps: number
-  mode: 'starter' | 'global'
-}) {
-  return (
-    <aside className="space-y-3 xl:sticky xl:top-24 xl:self-start">
-      <div className="surface-strong p-4">
-        <div className="flex items-center justify-between">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.16em] text-slate-500">{t('Mission')}</p>
-            <h3 className="mt-1 font-heading text-lg font-extrabold text-slate-950 dark:text-white">
-              {t('Installer sans friction')}
-            </h3>
-          </div>
-          <div className="flex h-10 w-10 items-center justify-center rounded-lg border border-accent/20 bg-accent/10 text-accent">
-            <Sparkles className="h-5 w-5" />
-          </div>
-        </div>
-
-        <div className="mt-4 grid grid-cols-2 gap-2">
-          <div className="rounded-lg border border-slate-200/70 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
-            <p className="text-2xl font-extrabold text-slate-950 dark:text-white">{totalApps}</p>
-            <p className="mt-1 text-xs font-semibold text-slate-500">{t('apps prêtes')}</p>
-          </div>
-          <div className="rounded-lg border border-slate-200/70 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
-            <p className="text-2xl font-extrabold text-slate-950 dark:text-white">{categories.length}</p>
-            <p className="mt-1 text-xs font-semibold text-slate-500">{t('catégories')}</p>
-          </div>
-        </div>
-
-        <div className="mt-4 space-y-2 text-sm">
-          {[t('Choisir les outils'), t('Valider le panier'), t('Lancer l’installation')].map((step, index) => (
-            <div key={step} className="flex items-center gap-3 rounded-lg border border-slate-200/70 bg-white/60 p-2.5 dark:border-white/10 dark:bg-white/[0.04]">
-              <span className={`flex h-6 w-6 items-center justify-center rounded-md text-xs font-black ${
-                index === 0 ? 'bg-accent text-ink' : 'bg-slate-100 text-slate-500 dark:bg-white/[0.07] dark:text-slate-400'
-              }`}>
-                {index + 1}
-              </span>
-              <span className="font-semibold text-slate-700 dark:text-slate-300">{step}</span>
-            </div>
-          ))}
-        </div>
-      </div>
-
-      <div className="surface-soft p-4">
-        <div className="flex items-center justify-between">
-          <h3 className="font-heading text-sm font-extrabold text-slate-950 dark:text-white">{t('Panier')}</h3>
-          <span className="rounded-md border border-slate-200 px-2 py-1 text-xs font-bold text-slate-500 dark:border-white/10">
-            {cart.length}{' '}{t('sélection')}
-          </span>
-        </div>
-
-        {cart.length > 0 ? (
-          <div className="mt-3 space-y-2">
-            {cart.slice(0, 5).map(item => (
-              <div key={item.id} className="flex items-center gap-2 rounded-lg bg-slate-100/70 px-2.5 py-2 dark:bg-white/[0.055]">
-                <Check className="h-3.5 w-3.5 shrink-0 text-accent" />
-                <span className="truncate text-xs font-bold text-slate-700 dark:text-slate-300">{item.name}</span>
-              </div>
-            ))}
-            {cart.length > 5 && (
-              <p className="text-xs font-semibold text-slate-500">+{cart.length - 5}{' '}{t('autre(s) logiciel(s)')}</p>
-            )}
-          </div>
-        ) : (
-          <p className="mt-3 rounded-lg border border-dashed border-slate-300 p-3 text-xs leading-5 text-slate-500 dark:border-white/10">
-            {mode === 'starter'
-              ? t('Ajoutez quelques essentiels pour faire apparaître le tiroir d’installation.')
-              : t('Recherchez un paquet WinGet, puis ajoutez-le ici.')}
-          </p>
-        )}
-      </div>
-
-      <div className="surface-soft p-4">
-        <div className="flex items-center gap-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-lg border border-success/20 bg-success/10 text-success">
-            <ShieldCheck className="h-4 w-4" />
-          </div>
-          <div>
-            <h3 className="text-sm font-extrabold text-slate-950 dark:text-white">{t('WinGet prêt')}</h3>
-            <p className="text-xs font-medium text-slate-500">{t('Sources officielles, installation suivie.')}</p>
-          </div>
-        </div>
-      </div>
-    </aside>
-  )
-}
-
 export default function SoftwareGrid({
   cart,
   onAddToCart,
@@ -238,7 +122,7 @@ export default function SoftwareGrid({
   loading,
   mode
 }: SoftwareGridProps) {
-  const [selectedCategory, setSelectedCategory] = useState<string>(t('Développement'))
+  const [selectedCategory, setSelectedCategory] = useState<string>('Développement')
   const [searchQuery, setSearchQuery] = useState<string>('')
   const [globalSearchResults, setGlobalSearchResults] = useState<WinGetResult[]>([])
   const [isSearchingGlobal, setIsSearchingGlobal] = useState(false)
@@ -269,7 +153,7 @@ export default function SoftwareGrid({
     const baseCats = JSON.parse(JSON.stringify(softwareData.categories)) as Category[]
 
     customApps.forEach(app => {
-      const catName = (app as any).category || t('Développement')
+      const catName = (app as any).category || 'Développement'
       const targetCat = baseCats.find(c => c.name === catName)
       if (targetCat && !targetCat.software.some(s => s.package === app.package)) {
         targetCat.software.push({
@@ -284,7 +168,6 @@ export default function SoftwareGrid({
   }, [customApps])
 
   const currentCategory = categories.find(cat => cat.name === selectedCategory) ?? categories[0]
-  const totalApps = categories.reduce((acc, cat) => acc + cat.software.length, 0)
 
   const filteredSoftware = useMemo(() => {
     if (!currentCategory) return []
@@ -350,7 +233,7 @@ export default function SoftwareGrid({
         animate="show"
         exit="hidden"
         transition={{ staggerChildren: 0.025 }}
-        className="grid grid-cols-1 gap-3 xl:grid-cols-2"
+        className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3"
       >
         {filteredSoftware.map((app) => {
           const selected = isInCart(app.package)
@@ -410,7 +293,7 @@ export default function SoftwareGrid({
   const renderGlobalCards = () => {
     if (isSearchingGlobal) {
       return (
-        <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
           {Array.from({ length: 6 }).map((_, index) => <SkeletonCard key={index} />)}
         </div>
       )
@@ -453,7 +336,7 @@ export default function SoftwareGrid({
     }
 
     return (
-      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-3">
         {globalSearchResults.map((app) => {
           const selected = isInCart(app.id)
           const isLoading = loading.has(app.id)
@@ -516,45 +399,19 @@ export default function SoftwareGrid({
 
   return (
     <div className="pb-32">
-      <div className="grid gap-5 xl:grid-cols-[minmax(0,1fr)_320px]">
+      <div>
         <section className="min-w-0 space-y-4">
-          <div className="surface-strong overflow-hidden p-5">
-            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-              <div>
-                <h1 className="page-title">
-                  {mode === 'starter' ? t('Starter Pack') : t('Recherche WinGet')}
-                </h1>
-                <p className="page-copy mt-2">
-                  {mode === 'starter'
-                    ? t('Une sélection lisible, rapide et fiable pour préparer une machine Windows sans friction.')
-                    : t('Explorez les dépôts WinGet officiels, puis ajoutez n’importe quel paquet au panier.')}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2 sm:min-w-[360px]">
-                <div className="rounded-lg border border-slate-200/70 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
-                  <p className="text-lg font-extrabold text-slate-950 dark:text-white">{totalApps}</p>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">{t('Apps')}</p>
-                </div>
-                <div className="rounded-lg border border-slate-200/70 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
-                  <p className="text-lg font-extrabold text-slate-950 dark:text-white">{cart.length}</p>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-slate-500">{t('Panier')}</p>
-                </div>
-                <div className="rounded-lg border border-success/20 bg-success/10 p-3">
-                  <p className="text-lg font-extrabold text-emerald-700 dark:text-success">{t('OK')}</p>
-                  <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-emerald-700/80 dark:text-success/80">WinGet</p>
-                </div>
-              </div>
-            </div>
-          </div>
+          <PageHeader
+            title={mode === 'starter' ? t('Starter Pack') : t('Recherche WinGet')}
+            description={
+              mode === 'starter'
+                ? t('Une sélection de logiciels courants pour préparer un poste Windows.')
+                : t('Explorez les dépôts WinGet officiels, puis ajoutez n’importe quel paquet au panier.')
+            }
+          />
 
           {mode === 'starter' && (
-            <div className="surface-soft p-3">
-              <div className="mb-2 flex items-center gap-2 px-1 text-xs font-bold uppercase tracking-[0.14em] text-slate-500">
-                <Filter className="h-3.5 w-3.5" />
-                {t('Catégories')}
-              </div>
-              <div className="flex gap-2 overflow-x-auto pb-1">
+            <div className="flex flex-wrap gap-2" role="group" aria-label={t('Catégories')}>
                 {categories.map((cat) => {
                   const Icon = categoryIconMap[cat.icon] ?? Package
                   const selected = selectedCategory === cat.name
@@ -577,11 +434,10 @@ export default function SoftwareGrid({
                     </button>
                   )
                 })}
-              </div>
             </div>
           )}
 
-          <div className="surface-soft p-3">
+          <div className="max-w-xl">
             <div className="relative">
               <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
               <input
@@ -600,7 +456,7 @@ export default function SoftwareGrid({
           <div className="flex items-center justify-between gap-4">
             <div>
               <h3 className="font-heading text-lg font-extrabold text-slate-950 dark:text-white">
-                {mode === 'starter' ? currentCategory?.name : t('Résultats')}
+                {mode === 'starter' ? t(currentCategory?.name ?? '') : t('Résultats')}
               </h3>
               <p className="text-sm font-medium text-slate-500">
                 {mode === 'starter'
@@ -620,8 +476,6 @@ export default function SoftwareGrid({
             </div>
           )}
         </section>
-
-        <CatalogRail categories={categories} cart={cart} totalApps={totalApps} mode={mode} />
       </div>
     </div>
   )

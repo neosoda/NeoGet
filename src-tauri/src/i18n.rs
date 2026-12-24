@@ -107,10 +107,10 @@ fn bytes(lang: Lang, value: f64) -> String {
 }
 
 /// Met en forme une valeur d'après le suffixe de sa clé. `null` est toujours
-/// affiché comme indisponible, jamais comme zéro.
+/// distingué de zéro.
 pub fn format_value(lang: Lang, key: &str, value: &Value) -> String {
     match value {
-        Value::Null => tr(lang, "Indisponible"),
+        Value::Null => tr(lang, "Non renseigné"),
         Value::Bool(true) => tr(lang, "Oui"),
         Value::Bool(false) => tr(lang, "Non"),
         Value::Number(number) => {
@@ -192,7 +192,7 @@ mod tests {
     fn unavailable_is_distinct_from_zero() {
         assert_eq!(
             format_value(Lang::Fr, "free_bytes", &Value::Null),
-            "Indisponible"
+            "Non renseigné"
         );
         assert_eq!(format_value(Lang::Fr, "free_bytes", &json!(0)), "0 o");
         assert_eq!(

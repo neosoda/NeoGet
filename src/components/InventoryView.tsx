@@ -7,6 +7,8 @@ import { DataTable, Empty, ErrorNote, Facts, FindingList, Issues, Loading, PageH
 type Block =
   /** Champs simples d'un objet ; `path` vide désigne la racine. */
   | { kind: 'facts'; path?: string; keys?: string[] }
+  /** Une fiche par élément, pour les objets trop larges pour un tableau. */
+  | { kind: 'cards'; path: string; columns: string[] }
   /** Liste filtrable et triable. */
   | { kind: 'table'; path: string; columns: string[]; sort?: { key: string; desc?: boolean }; empty?: string }
 
@@ -61,7 +63,7 @@ export const inventories = {
     description: 'Cartes physiques et virtuelles, adressage, DNS, DHCP et Wi-Fi.',
     findings: true,
     blocks: [
-      { kind: 'table', path: 'adapters', columns: ['name', 'state', 'link_mbps', 'ipv4_addresses', 'gateway_addresses', 'dns_addresses', 'dhcp_enabled', 'mac_address', 'profile_category', 'virtual', 'ipv6_addresses', 'dhcp_server_address', 'dhcp_lease_expires_at', 'description'], sort: { key: 'state' } },
+      { kind: 'cards', path: 'adapters', columns: ['state', 'link_mbps', 'mac_address', 'ipv4_addresses', 'gateway_addresses', 'dns_addresses', 'dhcp_enabled', 'dhcp_server_address', 'dhcp_lease_expires_at', 'ipv6_addresses', 'profile_category', 'virtual'] },
       { kind: 'facts', path: 'wifi' },
       { kind: 'facts', path: 'proxy' },
       { kind: 'table', path: 'known_networks', columns: ['profile_name', 'wireless', 'profile_category'], empty: 'Aucun réseau mémorisé.' }
@@ -141,10 +143,24 @@ function BlockView({ block, section }: { block: Block; section: Section }) {
     )
   }
   const rows = data[block.path]
+  if (block.kind === 'cards' && Array.isArray(rows)) {
+    // Éléments actifs d'abord.
+    const sorted = [...(rows as Row[])].sort((a, b) => Number(b.state === 'connected') - Number(a.state === 'connected'))
+    return (
+      <>
+        {sorted.map((row, index) => (
+          <Panel key={index} title={String(row.name ?? '')}>
+            {row.description != null && <p className="muted-text -mt-2 mb-3 text-sm">{String(row.description)}</p>}
+            <Facts data={row} keys={block.columns} />
+          </Panel>
+        ))}
+      </>
+    )
+  }
   return (
     <Panel title={fieldLabel(block.path)} count={Array.isArray(rows) ? rows.length : undefined}>
       {Array.isArray(rows) ? (
-        <DataTable rows={rows as Row[]} columns={block.columns} sort={block.sort} empty={block.empty && t(block.empty)} />
+        <DataTable rows={rows as Row[]} columns={block.columns} sort={block.kind === 'table' ? block.sort : undefined} empty={block.kind === 'table' && block.empty ? t(block.empty) : undefined} />
       ) : (
         <Empty>{t('Information indisponible sur ce poste.')}</Empty>
       )}

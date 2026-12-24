@@ -2,7 +2,7 @@
 //! rapports et la ligne de commande.
 //!
 //! Contrat : chaque collecteur renvoie une [`Section`]. Un champ `null` signifie
-//! « donnée indisponible » et sa cause figure dans `issues` ; une liste vide
+//! « non renseigné » ; en cas d'échec de lecture, la cause figure dans `issues` ; une liste vide
 //! signifie « rien à signaler ». Aucune valeur de remplacement n'est inventée.
 
 use crate::exec::run_powershell_json;

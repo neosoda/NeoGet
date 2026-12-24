@@ -40,10 +40,10 @@ export function formatDuration(secs: number): string {
 
 /**
  * Met en forme une valeur d'après le suffixe de sa clé (même convention que le
- * moteur de rapports). `null` signifie « indisponible », jamais zéro.
+ * moteur de rapports). `null` n'est jamais affiché comme zéro.
  */
 export function formatValue(key: string, value: unknown): string {
-  if (value === null || value === undefined) return t('Indisponible')
+  if (value === null || value === undefined) return t('Non renseigné')
   if (typeof value === 'boolean') return value ? t('Oui') : t('Non')
   if (typeof value === 'number') {
     if (key.endsWith('_bytes_per_sec')) return `${formatBytes(value)}/s`

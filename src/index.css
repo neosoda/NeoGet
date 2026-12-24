@@ -237,7 +237,7 @@
 
   .data-table td {
     @apply max-w-md border-b border-slate-100 py-2 pr-5 align-top dark:border-white/[0.06];
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word;
   }
 
   .command-key {

@@ -128,7 +128,7 @@ export function FindingList({ findings, action }: { findings: Finding[]; action?
   return (
     <ul className="divide-y divide-slate-200 dark:divide-white/10">
       {findings.map((finding, index) => (
-        <li key={`${finding.id}-${index}`} className="grid gap-x-4 gap-y-1 py-3 sm:grid-cols-[8.5rem_minmax(0,1fr)_auto]">
+        <li key={`${finding.id}-${index}`} className="grid gap-x-4 gap-y-1 py-3 sm:items-start sm:grid-cols-[8.5rem_minmax(0,1fr)_auto]">
           <StateMark state={finding.state} />
           <div className="min-w-0 text-sm">
             <p className="font-semibold">{t(finding.title)}</p>
@@ -259,8 +259,8 @@ export function DataTable({
             {visible.slice(0, limit).map((row, index) => (
               <tr key={index}>
                 {columns.map(key => (
-                  <td key={key} className={typeof row[key] === 'number' ? 'whitespace-nowrap tabular-nums' : ''}>
-                    {row[key] == null ? <span className="muted-text" title={t('Indisponible')}>—</span> : formatValue(key, row[key])}
+                  <td key={key} className={typeof row[key] === 'string' && String(row[key]).length > 40 ? 'min-w-[16rem]' : 'whitespace-nowrap tabular-nums'}>
+                    {row[key] == null ? <span className="muted-text" title={t('Non renseigné')}>—</span> : formatValue(key, row[key])}
                   </td>
                 ))}
                 {actions && <td className="text-right">{actions(row)}</td>}
