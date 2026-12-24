@@ -23,7 +23,20 @@ NeoGet est basé sur **Tauri 2.0**, alliant la puissance de **Rust** pour le bac
 
 ### 3. Moteur Système (WinGet & Toolkit Windows)
 - **Exécution WinGet** : Utilise `tokio::process::Command` pour lancer `winget` en arrière-plan (`CREATE_NO_WINDOW`) avec acceptation des licences (`--accept-package-agreements`, `--accept-source-agreements`) et support des modes `silent` et `interactive`.
-- **Toolkit Windows** : [`src-tauri/src/commands.rs`](../src-tauri/src/commands.rs) expose les optimisations registre/système réversibles, le nettoyage de caches (Temp, Prefetch, Miniatures, Windows Update, CrashDumps, Corbeille), la gestion des paquets AppX, du démarrage et des tâches planifiées.
+- **Toolkit Windows** : [`src-tauri/src/commands.rs`](../src-tauri/src/commands.rs) expose la gestion des paquets AppX, du démarrage et des tâches planifiées.
+
+### 4. Centre de nettoyage (v2.4.0)
+- **Catalogue** : [`src-tauri/resources/cleanup-rules.json`](../src-tauri/resources/cleanup-rules.json) est embarqué dans le binaire (`include_str!`) et validé au chargement ([`cleanup/rules.rs`](../src-tauri/src/cleanup/rules.rs)). Aucune règle ne provient du frontend.
+- **Garde-fous** : [`cleanup/safety.rs`](../src-tauri/src/cleanup/safety.rs) centralise les décisions de sécurité (chemins locaux uniquement, racines protégées, reparse points, flux alternatifs, revalidation avant suppression).
+- **Moteur** : [`cleanup/engine.rs`](../src-tauri/src/cleanup/engine.rs) implémente l'analyse non destructive, la suppression contrôlée, l'annulation, les délais bornés et le bilan réel (estimé / supprimé / ignoré / erreurs).
+- **Actions natives** : corbeille, Delivery Optimization et DISM `StartComponentCleanup` sans `/ResetBase`, déclenchées par identifiant fixe.
+
+### 5. Stockage, sauvegarde et réversibilité (v2.4.0)
+- **Stockage** : [`storage.rs`](../src-tauri/src/storage.rs) — volumes, occupation récursive, gros fichiers, types, doublons (taille puis SHA-256), analyses annulables et bornées.
+- **Registre natif** : [`registry.rs`](../src-tauri/src/registry.rs) — lecture/écriture via `reg.exe` avec arguments directs, sans shell.
+- **Optimisations déclaratives** : [`tweaks.rs`](../src-tauri/src/tweaks.rs) — catalogue typé, capture de l'état précédent, écriture, relecture de confirmation.
+- **Journal** : [`journal.rs`](../src-tauri/src/journal.rs) — reçus de nettoyage et sauvegardes système dans `%LOCALAPPDATA%\NeoGet`, avec empreinte SHA-256 vérifiée avant restauration.
+- **Empreintes** : [`util/sha256.rs`](../src-tauri/src/util/sha256.rs) — implémentation FIPS 180-4 sans dépendance, testée sur vecteurs officiels.
 
 ---
 
@@ -63,8 +76,15 @@ src/                              # Frontend React 19 + TypeScript
 src-tauri/                        # Backend Tauri 2.0 + Rust
   ├── src/
   │    ├── main.rs                # Point d'entrée binaire
-  │    ├── lib.rs                 # Configuration Tauri, logger et handlers IPC
+  │    ├── lib.rs                 # Configuration Tauri, logger, état partagé et handlers IPC
   │    ├── operations.rs          # File d'attente séquentielle et déduplication
-  │    └── commands.rs            # Implémentation WinGet, Diagnostic et Toolkit Windows
+  │    ├── commands.rs            # WinGet, diagnostic, AppX, démarrage, tâches planifiées
+  │    ├── cleanup/               # rules.rs (catalogue), safety.rs (garde-fous), engine.rs (moteur)
+  │    ├── storage.rs             # Analyse du stockage
+  │    ├── registry.rs            # Accès natif au registre
+  │    ├── tweaks.rs              # Optimisations déclaratives et restauration
+  │    ├── journal.rs             # Reçus et sauvegardes persistantes
+  │    └── util/                  # sha256.rs, glob.rs, helpers
+  ├── resources/                  # Catalogue de règles embarqué
   └── capabilities/               # Définition des permissions Tauri 2.0
 ```

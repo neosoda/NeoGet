@@ -24,3 +24,30 @@ NeoGet's standard build uses `src/` (React/TypeScript), `src-tauri/` (Tauri/Rust
 Before a commercial release or third-party redistribution, verify dependency and asset licenses, source provenance of any incorporated snippets, and the contents of the actual built binaries.
 
 The original code's reserved-rights notice does **not** apply to upstream projects or to other authors' licensed material.
+
+## Functional inspiration — Kudu (MIT)
+
+The cleanup engine, storage analysis and backup/restore mechanism introduced in v2.4.0 are
+**functionally inspired** by [Kudu](https://github.com/adventdevinc/kudu) (adventdevinc/kudu,
+v3.17.0), distributed under the **MIT License**, Copyright (c) 2026 Advent Development Inc.
+
+**No Kudu source file, JSON rule, schema or interface text was copied into NeoGet.** The
+safeguards, declarative structure, cleanup receipts and reversibility model were re-implemented
+natively in Rust with NeoGet's own identifiers, paths, labels and tests. The comparative analysis
+is documented in [docs/audit/KUDU_BENCHMARK.md](docs/audit/KUDU_BENCHMARK.md).
+
+This notice is kept for traceability and courtesy; it imposes no license obligation on NeoGet code.
+
+## New components introduced in v2.4.0
+
+| Component | Origin | Note |
+|---|---|---|
+| `src-tauri/resources/cleanup-rules.json` | Authored for NeoGet | Paths and identifiers rewritten for Windows 10/11, validated at load time |
+| `src-tauri/src/util/sha256.rs` | Authored for NeoGet | FIPS 180-4 algorithm, verified against official test vectors |
+| `src-tauri/src/cleanup/*`, `storage.rs`, `registry.rs`, `journal.rs`, `tweaks.rs` | Authored for NeoGet | No new third-party dependency |
+
+## System tools invoked at runtime
+
+`reg.exe`, `tasklist.exe`, `explorer.exe`, `powercfg.exe`, `schtasks.exe`, `sc.exe`, `Dism.exe`
+and the native cmdlets `Clear-RecycleBin` / `Delete-DeliveryOptimizationCache` are Microsoft
+Windows components, used through direct process arguments (no shell interpolation).

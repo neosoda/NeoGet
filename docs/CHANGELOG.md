@@ -4,6 +4,42 @@ Tous les changements importants de ce projet sont documentés dans ce fichier.
 
 Le format suit [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) et le versioning suit [Semantic Versioning](https://semver.org/).
 
+## [2.4.0] — 2026-12-24
+
+### 🧹 Centre de nettoyage sécurisé (nouveau)
+- **Moteur Rust natif** remplaçant le nettoyage PowerShell récursif (`Remove-Item -Recurse -Force` avec erreurs masquées).
+- **Catalogue déclaratif embarqué** (`src-tauri/resources/cleanup-rules.json`) : 26 règles, bases de chemins autorisées, motifs d'inclusion/exclusion, ancienneté minimale, niveau de risque, prérequis de privilèges et d'application fermée. Schéma validé au chargement, tests de validation inclus.
+- **Garde-fous** : identifiants de règles stricts (aucun chemin fourni par le frontend), rejet des racines de volume, chemins réseau, namespaces périphériques, flux alternatifs et traversées ; racines système et profils d'autres utilisateurs protégés ; points de jonction et liens jamais suivis ni supprimés ; revalidation de chaque cible avant suppression.
+- **Bilan réel** : distinction volume estimé / fichiers supprimés / éléments ignorés / erreurs, par règle, journalisé dans `%LOCALAPPDATA%\NeoGet\history`.
+- **Maintenance native** : corbeille, Delivery Optimization et DISM `StartComponentCleanup` **sans** `/ResetBase`, jamais présélectionnées.
+- **Exclusions utilisateur** configurables, validées, ne pouvant que réduire le périmètre.
+- **Annulation** et délais bornés.
+
+### 💾 Analyse du stockage (nouveau)
+- Inventaire des volumes, occupation récursive par dossier, gros fichiers, répartition par type, doublons (taille puis empreinte SHA-256 complète ou partielle).
+- Analyses en lecture seule, annulables, bornées en temps et en nombre d'entrées, sans suivre les points de jonction.
+- Suppression de fichiers sélectionnés via les mêmes garde-fous, avec reçu journalisé.
+
+### ↩️ Sauvegarde et restauration (nouveau)
+- Toute optimisation capture l'état réel précédent (valeurs de registre, présence de clé, commande) dans une sauvegarde vérifiée par empreinte SHA-256.
+- Restauration individuelle et groupée, détection des sauvegardes altérées, création facultative d'un point de restauration Windows.
+- Les optimisations sont désormais appliquées nativement via `reg.exe` (arguments directs, sans shell) au lieu de scripts PowerShell.
+
+### 🖥️ Interface
+- Navigation reorganisée en espaces groupés : tableau de bord, logiciels, mises à jour, nettoyage, stockage, optimisation, System Doctor, historique, paramètres.
+- Tableau de bord alimenté par des données réelles (volumes, ressources, opérations, dernière activité).
+- Suppression des données de démonstration hors runtime Tauri : plus aucune fonctionnalité simulée.
+
+### 🔐 Sécurité
+- Règles nécessitant des privilèges refusées côté backend pour un utilisateur non élevé.
+- Suppression des constantes et commandes de nettoyage PowerShell héritées.
+- Audit comparatif Kudu documenté dans `docs/audit/KUDU_BENCHMARK.md`, attributions dans `LICENSING.md`.
+
+### 📦 Packaging
+- Le pipeline de release s'arrête désormais si l'installateur NSIS est introuvable, au lieu de copier le binaire portable sous le nom de l'installateur (artefact mal étiqueté, empreintes trompeuses).
+
+---
+
 ## [2.3.5] — 2026-10-25
 
 ### ♻️ Maintenance des dépendances

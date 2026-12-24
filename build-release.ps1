@@ -88,8 +88,10 @@ if ($nsisCandidates -and $nsisCandidates.Count -gt 0) {
         Copy-Item -Path $fallbackNsis[0].FullName -Destination "releases\NeoGet-Setup-$version-x64.exe" -Force
         Write-Host "  -> Installateur NSIS copié vers releases\NeoGet-Setup-$version-x64.exe" -ForegroundColor Green
     } else {
-        Write-Warning "Installateur NSIS non trouvé dans le dossier bundle par défaut. Copie du binaire en mode fallback."
-        Copy-Item -Path $releaseExe -Destination "releases\NeoGet-Setup-$version-x64.exe" -Force
+        # Un installateur absent ne doit jamais être remplacé par le binaire portable :
+        # cela produirait un artefact mal étiqueté et des empreintes trompeuses.
+        Write-Error "Installateur NSIS introuvable. Le pipeline s'arrête pour garantir l'intégrité des artefacts."
+        exit 1
     }
 }
 

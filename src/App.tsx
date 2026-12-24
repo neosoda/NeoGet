@@ -7,6 +7,7 @@ import {
   Command,
   Gauge,
   Globe2,
+  HardDrive,
   Layers3,
   Minimize2,
   Monitor,
@@ -16,6 +17,7 @@ import {
   Search,
   Settings,
   Shield,
+  Sparkles,
   X
 } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -30,6 +32,10 @@ import SystemDoctorView from './components/SystemDoctorView'
 import SettingsView from './components/SettingsView'
 import CommandPalette from './components/CommandPalette'
 import WindowsToolkitView from './components/WindowsToolkitView'
+import DashboardView from './components/DashboardView'
+import CleanupView from './components/CleanupView'
+import StorageView from './components/StorageView'
+import HistoryView from './components/HistoryView'
 import ToastContainer, { showToast } from './components/ToastContainer'
 
 import { useTheme } from './hooks/useTheme'
@@ -37,42 +43,66 @@ import { useSystemStatus } from './hooks/useSystemStatus'
 import { useCart } from './hooks/useCart'
 import { useInstallation } from './hooks/useInstallation'
 
-type ActiveTab = 'starter' | 'search' | 'updates' | 'installed' | 'toolkit' | 'diagnostic' | 'sources'
+type ActiveTab =
+  | 'dashboard'
+  | 'starter'
+  | 'search'
+  | 'updates'
+  | 'installed'
+  | 'cleanup'
+  | 'storage'
+  | 'toolkit'
+  | 'diagnostic'
+  | 'history'
+  | 'sources'
 
 interface MenuItem {
   id: ActiveTab
   title: string
   description: string
   icon: LucideIcon
+  group: 'Logiciels' | 'Système' | 'Suivi'
 }
 
 const menuItems: MenuItem[] = [
-  { id: 'starter', title: 'Starter Pack', description: 'Composer une base saine', icon: PackageOpen },
-  { id: 'search', title: 'Recherche', description: 'Explorer WinGet', icon: Globe2 },
-  { id: 'updates', title: 'Mises à jour', description: 'Garder le poste net', icon: RefreshCw },
-  { id: 'installed', title: 'Installés', description: 'Auditer les apps locales', icon: Monitor },
-  { id: 'toolkit', title: 'Toolkit Windows', description: 'Optimiser et nettoyer', icon: Gauge },
-  { id: 'diagnostic', title: 'System Doctor', description: 'Réparer WinGet', icon: Activity },
-  { id: 'sources', title: 'Sources', description: 'Catalogue et préférences', icon: Settings }
+  { id: 'dashboard', title: 'Tableau de bord', description: 'État réel du poste', icon: Gauge, group: 'Système' },
+  { id: 'starter', title: 'Starter Pack', description: 'Composer une base saine', icon: PackageOpen, group: 'Logiciels' },
+  { id: 'search', title: 'Recherche', description: 'Explorer WinGet', icon: Globe2, group: 'Logiciels' },
+  { id: 'updates', title: 'Mises à jour', description: 'Garder le poste net', icon: RefreshCw, group: 'Logiciels' },
+  { id: 'installed', title: 'Installés', description: 'Auditer les apps locales', icon: Monitor, group: 'Logiciels' },
+  { id: 'cleanup', title: 'Nettoyage', description: 'Caches et fichiers temporaires', icon: Sparkles, group: 'Système' },
+  { id: 'storage', title: 'Stockage', description: 'Occupation et doublons', icon: HardDrive, group: 'Système' },
+  { id: 'toolkit', title: 'Optimisation', description: 'Réglages Windows réversibles', icon: Layers3, group: 'Système' },
+  { id: 'diagnostic', title: 'System Doctor', description: 'Diagnostiquer et réparer', icon: Activity, group: 'Système' },
+  { id: 'history', title: 'Historique', description: 'Reçus et restaurations', icon: Shield, group: 'Suivi' },
+  { id: 'sources', title: 'Paramètres', description: 'Catalogue et sources', icon: Settings, group: 'Suivi' }
 ]
 
 const tabTitles: Record<ActiveTab, string> = {
+  dashboard: 'Tableau de bord',
   starter: 'Starter Pack',
   search: 'Recherche WinGet',
   updates: 'Centre de mises à jour',
   installed: 'Logiciels installés',
-  toolkit: 'Toolkit Windows',
+  cleanup: 'Centre de nettoyage',
+  storage: 'Analyse du stockage',
+  toolkit: 'Optimisation Windows',
   diagnostic: 'System Doctor',
+  history: 'Historique et réversibilité',
   sources: 'Sources et paramètres'
 }
 
 const tabDescriptions: Record<ActiveTab, string> = {
+  dashboard: 'Volumes, ressources, opérations en cours et dernière activité de nettoyage.',
   starter: 'Choisissez les apps essentielles, préparez le panier, puis lancez une installation propre.',
   search: 'Trouvez rapidement un paquet officiel et ajoutez-le à votre flux d’installation.',
   updates: 'Scannez les versions disponibles et appliquez les mises à jour sans bruit.',
   installed: 'Inspectez les logiciels locaux, filtrez, puis désinstallez proprement.',
-  toolkit: 'Optimisez Windows, nettoyez les caches, gérez les apps système et contrôlez le démarrage.',
+  cleanup: 'Analyse non destructive, sélection explicite et suppression contrôlée par règles.',
+  storage: 'Occupation par dossier, gros fichiers, types et doublons, en lecture seule.',
+  toolkit: 'Réglages Windows appliqués nativement, avec sauvegarde et restauration.',
   diagnostic: 'Surveillez l’état du poste et réparez les sources WinGet si nécessaire.',
+  history: 'Reçus de nettoyage et sauvegardes système restaurables.',
   sources: 'Ajustez le comportement d’installation et synchronisez vos catalogues.'
 }
 
@@ -123,40 +153,53 @@ function Sidebar({
         </button>
 
         <nav className="space-y-1">
-          {menuItems.map((item) => {
-            const Icon = item.icon
-            const isActive = activeTab === item.id
+          {(['Logiciels', 'Système', 'Suivi'] as const).map(group => (
+            <div key={group} className="pb-2">
+              <p className="px-3 pb-1 text-[10px] font-black uppercase tracking-[0.18em] text-slate-600">
+                {group}
+              </p>
+              {menuItems
+                .filter(item => item.group === group)
+                .map(item => {
+                  const Icon = item.icon
+                  const isActive = activeTab === item.id
 
-            return (
-              <button
-                key={item.id}
-                onClick={() => onTabChange(item.id)}
-                className={`relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition ${
-                  isActive
-                    ? 'text-white'
-                    : 'text-slate-500 hover:bg-white/[0.055] hover:text-slate-200'
-                }`}
-                type="button"
-              >
-                {isActive && (
-                  <motion.span
-                    layoutId="active-sidebar-item"
-                    className="absolute inset-0 rounded-lg border border-accent/20 bg-accent/[0.105]"
-                    transition={{ type: 'spring', stiffness: 360, damping: 32 }}
-                  />
-                )}
-                <span className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
-                  isActive ? 'bg-accent text-ink' : 'bg-white/[0.055] text-slate-500'
-                }`}>
-                  <Icon className="h-4 w-4" />
-                </span>
-                <span className="relative min-w-0">
-                  <span className="block truncate text-sm font-bold">{item.title}</span>
-                  <span className="block truncate text-[11px] font-medium text-slate-500">{item.description}</span>
-                </span>
-              </button>
-            )
-          })}
+                  return (
+                    <button
+                      key={item.id}
+                      onClick={() => onTabChange(item.id)}
+                      className={`relative flex w-full items-center gap-3 rounded-lg px-3 py-2.5 text-left transition ${
+                        isActive
+                          ? 'text-white'
+                          : 'text-slate-500 hover:bg-white/[0.055] hover:text-slate-200'
+                      }`}
+                      type="button"
+                    >
+                      {isActive && (
+                        <motion.span
+                          layoutId="active-sidebar-item"
+                          className="absolute inset-0 rounded-lg border border-accent/20 bg-accent/[0.105]"
+                          transition={{ type: 'spring', stiffness: 360, damping: 32 }}
+                        />
+                      )}
+                      <span
+                        className={`relative flex h-8 w-8 shrink-0 items-center justify-center rounded-lg ${
+                          isActive ? 'bg-accent text-ink' : 'bg-white/[0.055] text-slate-500'
+                        }`}
+                      >
+                        <Icon className="h-4 w-4" />
+                      </span>
+                      <span className="relative min-w-0">
+                        <span className="block truncate text-sm font-bold">{item.title}</span>
+                        <span className="block truncate text-[11px] font-medium text-slate-500">
+                          {item.description}
+                        </span>
+                      </span>
+                    </button>
+                  )
+                })}
+            </div>
+          ))}
         </nav>
       </div>
 
@@ -295,7 +338,7 @@ function App() {
     closeOverlay
   } = useInstallation(handleClearCart)
 
-  const [activeTab, setActiveTab] = useState<ActiveTab>('starter')
+  const [activeTab, setActiveTab] = useState<ActiveTab>('dashboard')
   const [isMinimized, setIsMinimized] = useState(false)
   const [showCelebration, setShowCelebration] = useState(false)
   const [isPaletteOpen, setIsPaletteOpen] = useState(false)
@@ -475,6 +518,9 @@ function App() {
               className="mx-auto h-full max-w-[1500px]"
             >
               <ErrorBoundary>
+                {activeTab === 'dashboard' && (
+                  <DashboardView isAdmin={isAdmin} onNavigate={tab => setActiveTab(tab)} />
+                )}
                 {activeTab === 'starter' && (
                   <SoftwareGrid
                     darkMode={darkMode}
@@ -503,7 +549,12 @@ function App() {
                 {activeTab === 'installed' && (
                   <InstalledView onUninstall={handleUninstallSoftware} activePackages={loading} />
                 )}
-                {activeTab === 'toolkit' && <WindowsToolkitView isAdmin={isAdmin} />}
+                {activeTab === 'toolkit' && (
+                  <WindowsToolkitView isAdmin={isAdmin} onOpenHistory={() => setActiveTab('history')} />
+                )}
+                {activeTab === 'cleanup' && <CleanupView isAdmin={isAdmin} />}
+                {activeTab === 'storage' && <StorageView />}
+                {activeTab === 'history' && <HistoryView />}
                 {activeTab === 'diagnostic' && <SystemDoctorView fixRequest={wingetFixRequest} onFixRequestHandled={() => setWingetFixRequest(0)} />}
                 {activeTab === 'sources' && <SettingsView onUpgradeBatch={handleUpgradeBatch} hasActiveOperations={loading.size > 0} />}
               </ErrorBoundary>

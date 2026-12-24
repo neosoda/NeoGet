@@ -89,16 +89,149 @@ export interface WindowsTweak {
   enabled: boolean
   requires_admin: boolean
   restart_required: string | null
+  reversible: boolean
 }
 
-export interface CleanupItem {
+export interface TweakApplyResult {
+  id: string
+  enabled: boolean
+  message: string
+  backup_id: string
+  reversible: boolean
+}
+
+export interface CleanupRuleReport {
   id: string
   name: string
   description: string
-  size_bytes: number
-  item_count: number
+  category: string
+  risk: 'low' | 'medium' | 'high'
+  mode: string
+  native_action: string | null
   requires_admin: boolean
-  selected: boolean
+  requires_process_closed: string | null
+  process_running: boolean
+  default_selected: boolean
+  available: boolean
+  unavailable_reason: string | null
+  estimated_bytes: number
+  file_count: number
+  target_count: number
+  targets: string[]
+  estimate_measurable: boolean
+}
+
+export interface CleanupScanReport {
+  catalog_version: string
+  generated_at: string
+  is_admin: boolean
+  exclusions: string[]
+  rules: CleanupRuleReport[]
+  total_estimated_bytes: number
+  truncated: boolean
+}
+
+export interface CleanupRuleResult {
+  id: string
+  name: string
+  status: string
+  reason: string | null
+  estimated_bytes: number
+  deleted_bytes: number
+  deleted_files: number
+  skipped_files: number
+  error_count: number
+  errors: string[]
+  estimate_measurable: boolean
+}
+
+export interface CleanupReceipt {
+  id: string
+  started_at: string
+  finished_at: string
+  duration_secs: number
+  cancelled: boolean
+  timed_out: boolean
+  rules: CleanupRuleResult[]
+  total_estimated_bytes: number
+  total_deleted_bytes: number
+  total_deleted_files: number
+  total_skipped_files: number
+  total_errors: number
+}
+
+export interface CleanupCatalogInfo {
+  schema_version: number
+  catalog_version: string
+  rule_count: number
+  categories: string[]
+}
+
+export interface VolumeInfo {
+  device_id: string
+  label: string
+  filesystem: string
+  size: number
+  free: number
+  drive_type: number
+}
+
+export interface StorageEntry {
+  path: string
+  name: string
+  is_dir: boolean
+  size_bytes: number
+  file_count: number
+}
+
+export interface StorageAnalyzeReport {
+  root: string
+  total_bytes: number
+  total_files: number
+  entries: StorageEntry[]
+  scanned_entries: number
+  truncated: boolean
+  duration_ms: number
+}
+
+export interface LargeFile {
+  path: string
+  name: string
+  size_bytes: number
+}
+
+export interface FileTypeReport {
+  extension: string
+  size_bytes: number
+  file_count: number
+}
+
+export interface DuplicateGroup {
+  size_bytes: number
+  wasted_bytes: number
+  hash: string
+  partial_hash: boolean
+  paths: string[]
+}
+
+export interface DeletionResult {
+  requested: number
+  deleted_files: number
+  deleted_bytes: number
+  skipped: number
+  errors: string[]
+}
+
+export interface BackupEntry {
+  id: string
+  kind: string
+  label: string
+  created_at: string
+  restored_at: string | null
+  restorable: boolean
+  notes: string | null
+  items: unknown[]
+  checksum: string
 }
 
 export interface WindowsAppPackage {
