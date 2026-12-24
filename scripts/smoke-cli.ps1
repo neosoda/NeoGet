@@ -41,4 +41,16 @@ foreach ($secret in $env:COMPUTERNAME, $env:USERNAME) {
     if ($anonymous -match "(?<![A-Za-z0-9])$([regex]::Escape($secret))(?![A-Za-z0-9])") { throw "Donnée non anonymisée : $secret" }
 }
 if (@(Get-ChildItem $Output -Filter 'NeoGet-*').Count -ne 3) { throw 'Trois exports attendus' }
+
+# Synthèse lisible dans le journal : aucune donnée identifiante.
+$anonymous = $anonymous | ConvertFrom-Json
+foreach ($finding in $anonymous.findings) { Write-Host ('{0,-15} {1,-22} {2}' -f $finding.state, $finding.id, $finding.detail) }
+foreach ($section in $anonymous.sections) {
+    $fields = foreach ($field in $section.data.PSObject.Properties) {
+        if ($null -eq $field.Value) { "$($field.Name)=null" }
+        elseif ($field.Value -is [array]) { "$($field.Name)[$($field.Value.Count)]=$($field.Value | Select-Object -First 1 | ConvertTo-Json -Compress -Depth 4)" }
+        else { "$($field.Name)=$($field.Value | ConvertTo-Json -Compress -Depth 4)" }
+    }
+    Write-Host "== $($section.category) $($section.status)`n   $($fields -join "`n   ")"
+}
 Write-Host 'Ligne de commande validée.'

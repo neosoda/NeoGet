@@ -9,7 +9,7 @@ use std::net::{Ipv4Addr, Ipv6Addr};
 
 #[derive(Default)]
 pub struct Anonymizer {
-    aliases: HashMap<String, String>,
+    aliases: HashMap<(&'static str, String), String>,
     counters: HashMap<&'static str, usize>,
 }
 
@@ -30,6 +30,31 @@ fn kind_of(key: &str) -> Option<&'static str> {
     }
 }
 
+/// Champs du contrat JSON : leur valeur est un code, jamais une donnée du poste.
+fn is_structural(key: &str) -> bool {
+    matches!(
+        key,
+        "category"
+            | "id"
+            | "state"
+            | "status"
+            | "scope"
+            | "code"
+            | "action"
+            | "language"
+            | "generator"
+            | "generated_at"
+            | "collected_at"
+            | "built_in"
+            | "kind"
+            | "log"
+            | "level"
+            | "start_mode"
+            | "protection"
+            | "profile_category"
+    )
+}
+
 /// Adresses sans valeur identifiante, conservées pour rester lisibles.
 fn is_generic_address(text: &str) -> bool {
     let address = text.split('/').next().unwrap_or(text);
@@ -45,7 +70,7 @@ fn is_generic_address(text: &str) -> bool {
 
 impl Anonymizer {
     fn alias(&mut self, kind: &'static str, value: &str) -> String {
-        let key = value.to_lowercase();
+        let key = (kind, value.to_lowercase());
         if let Some(alias) = self.aliases.get(&key) {
             return alias.clone();
         }
@@ -107,7 +132,7 @@ impl Anonymizer {
             Value::Array(items) => items
                 .iter_mut()
                 .for_each(|item| self.mask_text(key, item, known)),
-            Value::String(text) => {
+            Value::String(text) if !is_structural(key) => {
                 let mut out = mask_profile_path(text);
                 for (original, alias) in known {
                     out = replace_word(&out, original, alias);
@@ -127,8 +152,11 @@ impl Anonymizer {
         let mut known: Vec<(&str, &str)> = self
             .aliases
             .iter()
-            .filter(|(original, _)| original.chars().count() >= 3)
-            .map(|(original, alias)| (original.as_str(), alias.as_str()))
+            // Un libellé de volume ou de groupe est souvent un mot courant.
+            .filter(|((kind, original), _)| {
+                !matches!(*kind, "label" | "group" | "policy") && original.chars().count() >= 3
+            })
+            .map(|((_, original), alias)| (original.as_str(), alias.as_str()))
             .collect();
         known.sort_by_key(|(original, _)| std::cmp::Reverse(original.len()));
         self.mask_text("", report, &known);
@@ -325,6 +353,26 @@ mod tests {
         assert_eq!(report["rows"][0], report["rows"][1]);
         assert_eq!(report["rows"][2]["local_address"], "127.0.0.1");
         assert_eq!(report["rows"][3]["local_address"], "::");
+    }
+
+    /// Un compte ou un volume nommé comme un code ne doit pas casser le contrat.
+    #[test]
+    fn structural_fields_survive_common_names() {
+        let mut report = json!({
+            "sections": [{ "category": "system", "status": "ok" }],
+            "volumes": [{ "label": "System" }],
+            "accounts": [{ "account_name": "system" }],
+            "groups": [{ "group_name": "Storage" }],
+            "finding": { "category": "storage", "detail": "Storage saturé pour system" }
+        });
+        Anonymizer::default().apply(&mut report);
+        assert_eq!(report["sections"][0]["category"], "system");
+        assert_eq!(report["finding"]["category"], "storage");
+        assert_eq!(
+            report["finding"]["detail"],
+            "Storage saturé pour [account-1]"
+        );
+        assert_ne!(report["volumes"][0]["label"], "System");
     }
 
     #[test]

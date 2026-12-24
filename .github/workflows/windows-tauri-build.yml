@@ -91,6 +91,7 @@ jobs:
         run: ./scripts/smoke-cli.ps1 -Exe ./NeoGet.exe -Output ./smoke
 
       - name: Interface smoke test
+        if: ${{ !cancelled() }}
         run: |
           npm install --no-save --no-audit --no-fund playwright-core@1
           node scripts/smoke-ui.mjs ./NeoGet.exe ./smoke
