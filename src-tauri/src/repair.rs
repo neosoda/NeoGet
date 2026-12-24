@@ -362,7 +362,8 @@ pub struct RepairProgress {
 
 /// Extrait le pourcentage publié par SFC, DISM ou chkdsk.
 fn reported_percent(line: &str) -> Option<f32> {
-    let end = line.find('%')?;
+    // chkdsk publie l'étape puis le total : le dernier pourcentage fait foi.
+    let end = line.rfind('%')?;
     let head = line[..end].trim_end();
     let start = head
         .rfind(|c: char| !(c.is_ascii_digit() || c == '.' || c == ','))
@@ -377,6 +378,20 @@ fn reported_percent(line: &str) -> Option<f32> {
 }
 
 fn verdict(id: &str, exit_code: Option<i32>, output: &str) -> Option<&'static str> {
+    if id.starts_with("sfc_") {
+        // Constaté : SFC renvoie 0 en présence de violations. Seule la phrase
+        // de conclusion fait foi, et uniquement quand elle est reconnue.
+        let clean = output.contains("did not find any integrity violations")
+            || output.contains("aucune violation d");
+        return Some(if clean {
+            "Aucune violation d'intégrité."
+        } else {
+            "SFC termine avec le code 0 même s'il trouve des violations : lisez sa conclusion ci-dessous."
+        });
+    }
+    if id == "defender_enable" && exit_code != Some(0) {
+        return Some("La protection reste désactivée, probablement imposée par une stratégie ou un autre antivirus.");
+    }
     if id.starts_with("dism_") {
         // `/English` rend cette sortie indépendante de la langue de Windows.
         return if output.contains("No component store corruption detected") {
@@ -552,6 +567,10 @@ mod tests {
             Some(42.0)
         );
         assert_eq!(reported_percent("Verification 7% complete."), Some(7.0));
+        assert_eq!(
+            reported_percent("Progress: 9 of 9 done; Stage: 100%; Total: 34%; ETA: 0:01:27"),
+            Some(34.0)
+        );
         assert_eq!(reported_percent("Aucune progression"), None);
         assert_eq!(reported_percent("é%"), None);
     }
@@ -571,6 +590,20 @@ mod tests {
             Some("Corruption détectée et réparable : lancez la réparation du magasin.")
         );
         assert_eq!(verdict("dism_scan", Some(0), "?"), None);
+    }
+
+    #[test]
+    fn sfc_exit_code_alone_never_means_success() {
+        let found = "Windows Resource Protection found integrity violations.";
+        let clean = "Windows Resource Protection did not find any integrity violations.";
+        assert_ne!(
+            verdict("sfc_verify", Some(0), found),
+            verdict("sfc_verify", Some(0), clean)
+        );
+        assert_eq!(
+            verdict("sfc_scan", Some(0), clean),
+            Some("Aucune violation d'intégrité.")
+        );
     }
 
     #[tokio::test]

@@ -38,6 +38,8 @@ La catégorie `updates` interroge le service de mise à jour et peut durer plusi
 
 `--yes` est obligatoire pour toute réparation, y compris en lecture seule. La sortie de l'outil s'affiche sur la sortie d'erreur ; le résultat est renvoyé en JSON sur la sortie standard.
 
+> **SFC** : l'outil de Microsoft renvoie 0 même s'il trouve des violations d'intégrité. Lisez `verdict` et `output`, pas seulement le code de sortie.
+
 ## Codes de sortie
 
 | Code | Signification |

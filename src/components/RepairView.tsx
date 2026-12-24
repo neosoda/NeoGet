@@ -15,7 +15,7 @@ const groups: Array<[RepairInfo['group'], string]> = [
 ]
 
 const outcomes: Record<RepairResult['status'], string> = {
-  success: 'Terminé sans erreur',
+  success: 'Commande terminée',
   failed: "L'outil a signalé une erreur",
   cancelled: 'Interrompu à votre demande',
   timed_out: 'Interrompu : délai maximal atteint'

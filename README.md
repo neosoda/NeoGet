@@ -34,10 +34,6 @@ Logiciels, matériel, réseau, sécurité, performances, réparations et rapport
 
 ## Ce que fait NeoGet
 
-<div align="center">
-  <img src="docs/assets/neoget-app.png" alt="Tableau de bord de NeoGet" width="94%" />
-</div>
-
 | Section | Contenu |
 |---|---|
 | **Tableau de bord** | Anomalies à traiter, ressources, volumes et accès rapides |
