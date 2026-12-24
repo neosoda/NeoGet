@@ -83,10 +83,11 @@ handlers, pas ligne à ligne. L'audit est statique : aucun nettoyeur Kudu n'a é
 
 - Fermeture gracieuse des applications qui verrouillent des fichiers : non implémentée (les règles
   concernées sont simplement ignorées quand le processus tourne).
-- Historique du stockage et comparaison de snapshots : non implémentés.
 - Enrichissement du gestionnaire de démarrage au-delà de l'éditeur de commande : la cible absente,
   l'éditeur signataire et l'état restaurable sont couverts, mais pas la modification de la
   commande de démarrage elle-même.
+- Comparaison de snapshots du stockage : implémentée (instantanés locaux par dossier, évolution
+  entre deux relevés), mais sans projection ni alerte sur seuil de diskette.
 - System Doctor : la santé des disques, la protection en temps réel, le service Windows Update,
   l'espace disque et le redémarrage en attente sont couverts ; les capteurs SMART détaillés
   (température, secteurs défectueux), les redémarrages anticipés et l'historique réseau ne le

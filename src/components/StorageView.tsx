@@ -6,6 +6,7 @@ import {
   FileSearch,
   FolderOpen,
   HardDrive,
+  History,
   Layers,
   RefreshCw,
   Trash2,
@@ -19,12 +20,13 @@ import type {
   LargeFile,
   StorageAnalyzeReport,
   StorageEntry,
+  StorageSnapshot,
   VolumeInfo
 } from '../types'
-import { formatBytes } from '../utils/format'
+import { formatBytes, formatDate } from '../utils/format'
 import { showToast } from './ToastContainer'
 
-type StorageTab = 'usage' | 'large' | 'types' | 'duplicates'
+type StorageTab = 'usage' | 'large' | 'types' | 'duplicates' | 'history'
 
 export default function StorageView() {
   const [volumes, setVolumes] = useState<VolumeInfo[]>([])
@@ -35,6 +37,7 @@ export default function StorageView() {
   const [largeFiles, setLargeFiles] = useState<LargeFile[]>([])
   const [types, setTypes] = useState<FileTypeReport[]>([])
   const [duplicates, setDuplicates] = useState<DuplicateGroup[]>([])
+  const [snapshots, setSnapshots] = useState<StorageSnapshot[]>([])
   const [selectedFiles, setSelectedFiles] = useState<string[]>([])
   const [confirming, setConfirming] = useState(false)
   const [result, setResult] = useState<DeletionResult | null>(null)
@@ -70,6 +73,8 @@ export default function StorageView() {
           )
         } else if (target === 'types') {
           setTypes(await invoke<FileTypeReport[]>('storage_file_types', { path: root }))
+        } else if (target === 'history') {
+          setSnapshots(await invoke<StorageSnapshot[]>('storage_history', { path: root }))
         } else {
           setDuplicates(
             await invoke<DuplicateGroup[]>('storage_duplicates', {
@@ -128,6 +133,20 @@ export default function StorageView() {
     } catch (e) {
       console.error(e)
       showToast(`Suppression refusée : ${e}`, 'error')
+    } finally {
+      setLoading(false)
+    }
+  }
+
+  const handleTakeSnapshot = async () => {
+    setLoading(true)
+    try {
+      const snapshot = await invoke<StorageSnapshot>('storage_take_snapshot', { path })
+      setSnapshots(prev => [...prev, snapshot].sort((a, b) => a.taken_at.localeCompare(b.taken_at)))
+      showToast(`Instantané enregistré : ${formatBytes(snapshot.total_bytes)}.`, 'success')
+    } catch (e) {
+      console.error(e)
+      showToast(`Instantané impossible : ${e}`, 'error')
     } finally {
       setLoading(false)
     }
@@ -240,7 +259,8 @@ export default function StorageView() {
             ['usage', 'Occupation', Layers],
             ['large', 'Gros fichiers', FileSearch],
             ['types', 'Types de fichiers', HardDrive],
-            ['duplicates', 'Doublons', Copy]
+            ['duplicates', 'Doublons', Copy],
+            ['history', 'Historique', History]
           ] as const
         ).map(([id, label, Icon]) => (
           <button
@@ -271,6 +291,9 @@ export default function StorageView() {
       {!loading && tab === 'types' && <TypesPanel types={types} />}
       {!loading && tab === 'duplicates' && (
         <DuplicatesPanel groups={duplicates} selected={selectedFiles} onToggle={toggleFile} />
+      )}
+      {!loading && tab === 'history' && (
+        <SnapshotsPanel snapshots={snapshots} onTake={handleTakeSnapshot} busy={loading} />
       )}
 
       {selectedFiles.length > 0 && (
@@ -457,6 +480,88 @@ function TypesPanel({ types }: { types: FileTypeReport[] }) {
               <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-slate-200 dark:bg-white/10">
                 <div className="h-full rounded-full bg-accent" style={{ width: `${Math.max(1, percent)}%` }} />
               </div>
+            </div>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
+
+function SnapshotsPanel({
+  snapshots,
+  onTake,
+  busy
+}: {
+  snapshots: StorageSnapshot[]
+  onTake: () => void
+  busy: boolean
+}) {
+  const first = snapshots[0]
+  const last = snapshots[snapshots.length - 1]
+
+  return (
+    <div className="surface-strong p-5">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="font-heading text-base font-extrabold text-slate-950 dark:text-white">
+            Historique d&apos;occupation
+          </h3>
+          <p className="mt-1 text-xs font-semibold text-slate-500">
+            {snapshots.length} instantané(s) pour ce dossier. Les instantanés restent locaux.
+          </p>
+        </div>
+        <button onClick={onTake} disabled={busy} className="btn-secondary text-xs" type="button">
+          <History className="h-4 w-4" />
+          Prendre un instantané
+        </button>
+      </div>
+
+      {first && last && first.id !== last.id && (
+        <div className="mt-4 rounded-lg border border-slate-200/70 p-3 dark:border-white/10">
+          <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">Évolution</p>
+          <p className="mt-1 text-lg font-extrabold text-slate-950 dark:text-white">
+            {last.total_bytes >= first.total_bytes ? '+' : '-'}
+            {formatBytes(Math.abs(last.total_bytes - first.total_bytes))}
+            <span className="ml-2 text-xs font-semibold text-slate-500">
+              depuis le {formatDate(first.taken_at)}
+            </span>
+          </p>
+        </div>
+      )}
+
+      {snapshots.length === 0 && (
+        <p className="mt-4 text-sm font-semibold text-slate-500">
+          Aucun instantané. Prenez-en un pour suivre l&apos;évolution de ce dossier.
+        </p>
+      )}
+
+      <div className="mt-4 space-y-2">
+        {[...snapshots].reverse().map(snapshot => {
+          const previous = snapshots[snapshots.indexOf(snapshot) - 1]
+          const delta = previous ? snapshot.total_bytes - previous.total_bytes : 0
+          return (
+            <div
+              key={snapshot.id}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-slate-200/70 p-3 dark:border-white/10"
+            >
+              <div>
+                <p className="text-sm font-bold text-slate-900 dark:text-white">
+                  {formatBytes(snapshot.total_bytes)}
+                  <span className="ml-2 text-xs font-semibold text-slate-500">
+                    {snapshot.total_files} fichier(s)
+                  </span>
+                </p>
+                <p className="text-[11px] font-semibold text-slate-500">
+                  {formatDate(snapshot.taken_at)}
+                </p>
+              </div>
+              {previous && (
+                <span className={delta <= 0 ? 'badge-success' : 'badge-warning'}>
+                  {delta <= 0 ? '' : '+'}
+                  {formatBytes(Math.abs(delta))}
+                </span>
+              )}
             </div>
           )
         })}

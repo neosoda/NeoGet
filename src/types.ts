@@ -222,6 +222,14 @@ export interface DeletionResult {
   errors: string[]
 }
 
+export interface StorageSnapshot {
+  id: string
+  root: string
+  total_bytes: number
+  total_files: number
+  taken_at: string
+}
+
 export interface BackupEntry {
   id: string
   kind: string

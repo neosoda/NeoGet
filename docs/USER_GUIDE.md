@@ -93,6 +93,8 @@ l'explication s'affiche dans l'interface.
 - **Types** : répartition de l'espace par extension.
 - **Doublons** : regroupement par taille puis par empreinte SHA-256 ; le premier exemplaire est
   marqué « Conserver ».
+- **Historique** : instantanés d'occupation du dossier (50 maximum, conservés localement), avec
+  évolution comparée entre deux relevés.
 - Les analyses sont annulables et bornées ; sur de très gros volumes, l'interface signale une
   analyse partielle.
 

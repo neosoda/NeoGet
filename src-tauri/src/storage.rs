@@ -581,6 +581,125 @@ pub fn storage_open_in_explorer(path: String) -> Result<(), String> {
 
 use tauri::State;
 
+/// Instantané d'occupation d'un dossier.
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct StorageSnapshot {
+    pub id: String,
+    pub root: String,
+    pub total_bytes: u64,
+    pub total_files: u64,
+    pub taken_at: String,
+}
+
+const MAX_SNAPSHOTS_PER_ROOT: usize = 50;
+
+fn snapshots_path() -> Result<PathBuf, String> {
+    Ok(crate::util::data_subdir("history")?.join("storage-snapshots.json"))
+}
+
+/// Instantanés enregistrés pour un dossier racine.
+pub fn load_snapshots(root: &str) -> Vec<StorageSnapshot> {
+    let Ok(path) = snapshots_path() else {
+        return Vec::new();
+    };
+    let Ok(contents) = std::fs::read_to_string(&path) else {
+        return Vec::new();
+    };
+    let mut snapshots: Vec<StorageSnapshot> = serde_json::from_str(&contents).unwrap_or_default();
+    snapshots.retain(|snapshot| snapshot.root.eq_ignore_ascii_case(root));
+    snapshots.sort_by(|a, b| a.taken_at.cmp(&b.taken_at));
+    snapshots
+}
+
+/// Conserve au plus `max_per_root` instantanés par dossier racine.
+///
+/// La liste attendue est triée du plus ancien au plus récent : ce sont les
+/// plus anciens qui sont écartés en premier.
+fn retain_snapshots(
+    snapshots: Vec<StorageSnapshot>,
+    root: &str,
+    max_per_root: usize,
+) -> Vec<StorageSnapshot> {
+    let matching: Vec<usize> = snapshots
+        .iter()
+        .enumerate()
+        .filter(|(_, snapshot)| snapshot.root.eq_ignore_ascii_case(root))
+        .map(|(index, _)| index)
+        .collect();
+
+    let overflow = matching.len().saturating_sub(max_per_root);
+    let outdated: std::collections::HashSet<usize> = matching.into_iter().take(overflow).collect();
+
+    snapshots
+        .into_iter()
+        .enumerate()
+        .filter(|(index, _)| !outdated.contains(index))
+        .map(|(_, snapshot)| snapshot)
+        .collect()
+}
+
+/// Enregistre un instantané (les plus anciens sont supprimés au-delà du cap).
+pub fn append_snapshot(snapshot: &StorageSnapshot) -> Result<(), String> {
+    let path = snapshots_path()?;
+    let mut snapshots: Vec<StorageSnapshot> = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|contents| serde_json::from_str(&contents).ok())
+        .unwrap_or_default();
+
+    let root = snapshot.root.clone();
+    snapshots.retain(|item| !item.root.eq_ignore_ascii_case(&root));
+    snapshots.push(snapshot.clone());
+    snapshots.sort_by(|a, b| a.taken_at.cmp(&b.taken_at));
+    snapshots = retain_snapshots(snapshots, &root, MAX_SNAPSHOTS_PER_ROOT);
+
+    let payload = serde_json::to_string_pretty(&snapshots)
+        .map_err(|e| format!("Sérialisation impossible : {}", e))?;
+    crate::util::write_atomic(&path, payload.as_bytes())
+}
+
+/// Calcule le volume total d'un dossier sans suivre les jonctions.
+fn scan_totals(root: &Path, budget: &mut Budget) -> (u64, u64) {
+    let mut bytes = 0u64;
+    let mut files = 0u64;
+    walk(root, budget, &mut |_path, meta| {
+        bytes += meta.len();
+        files += 1;
+    });
+    (bytes, files)
+}
+
+/// Prend un instantané de l'occupation d'un dossier.
+#[tauri::command]
+pub async fn storage_take_snapshot(
+    state: State<'_, crate::AppState>,
+    path: String,
+) -> Result<StorageSnapshot, String> {
+    let flag = state.storage_cancel.clone();
+    tokio::task::spawn_blocking(move || {
+        let root = validate_scan_root(&path)?;
+        let mut budget = Budget::new(flag);
+        let (bytes, files) = scan_totals(&root, &mut budget);
+
+        let snapshot = StorageSnapshot {
+            id: format!("snapshot-{}", crate::util::now_secs()),
+            root: root.to_string_lossy().to_string(),
+            total_bytes: bytes,
+            total_files: files,
+            taken_at: crate::util::now_iso(),
+        };
+        append_snapshot(&snapshot)?;
+        Ok(snapshot)
+    })
+    .await
+    .map_err(|e| format!("Instantané impossible : {}", e))?
+}
+
+/// Historique des instantanés d'un dossier.
+#[tauri::command]
+pub async fn storage_history(path: String) -> Result<Vec<StorageSnapshot>, String> {
+    Ok(load_snapshots(&path))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -647,5 +766,35 @@ mod tests {
         assert!(meta.is_dir());
         assert!(safety::is_protected_path(&PathBuf::from(r"C:\")));
         let _ = std::fs::remove_dir_all(&root);
+    }
+
+    fn snapshot(root: &str, index: usize) -> StorageSnapshot {
+        StorageSnapshot {
+            id: format!("snapshot-{}", index),
+            root: root.to_string(),
+            total_bytes: index as u64 * 100,
+            total_files: index as u64,
+            taken_at: format!("2026-12-24T10:0{}:00", index),
+        }
+    }
+
+    #[test]
+    fn snapshot_retention_keeps_the_most_recent_per_root() {
+        let mut snapshots = Vec::new();
+        for index in 0..5 {
+            snapshots.push(snapshot("C:\\Users", index));
+        }
+        snapshots.push(snapshot("D:\\Data", 9));
+
+        let kept = retain_snapshots(snapshots, "c:\\users", 3);
+        let for_root: Vec<&StorageSnapshot> = kept
+            .iter()
+            .filter(|item| item.root.eq_ignore_ascii_case("C:\\Users"))
+            .collect();
+        assert_eq!(for_root.len(), 3);
+        // Les instantanés les plus anciens sont écartés.
+        assert_eq!(for_root[0].id, "snapshot-2");
+        // Les autres racines sont conservées.
+        assert!(kept.iter().any(|item| item.root == "D:\\Data"));
     }
 }

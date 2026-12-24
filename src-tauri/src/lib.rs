@@ -149,6 +149,8 @@ pub fn run() {
             storage::storage_delete_files,
             storage::storage_cancel,
             storage::storage_open_in_explorer,
+            storage::storage_take_snapshot,
+            storage::storage_history,
             services::list_windows_services,
             services::set_service_start_type,
             services::start_windows_service,

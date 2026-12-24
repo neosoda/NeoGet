@@ -19,6 +19,7 @@ Le format suit [Keep a Changelog](https://keepachangelog.com/en/1.0.0/) et le ve
 - Inventaire des volumes, occupation récursive par dossier, gros fichiers, répartition par type, doublons (taille puis empreinte SHA-256 complète ou partielle).
 - Analyses en lecture seule, annulables, bornées en temps et en nombre d'entrées, sans suivre les points de jonction.
 - Suppression de fichiers sélectionnés via les mêmes garde-fous, avec reçu journalisé.
+- **Historique d'occupation** : instantanés locaux par dossier (50 maximum), avec évolution comparée entre deux relevés.
 
 ### ↩️ Sauvegarde et restauration (nouveau)
 - Toute optimisation capture l'état réel précédent (valeurs de registre, présence de clé, commande) dans une sauvegarde vérifiée par empreinte SHA-256.
