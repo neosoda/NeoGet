@@ -15,7 +15,7 @@
     "tauri:build": "tauri build && node scripts/copy-release-exe.mjs"
   },
   "dependencies": {
-    "@tauri-apps/api": "^2.13.0",
+    "@tauri-apps/api": "~2.12.5",
     "framer-motion": "^14.14.0",
     "lucide-react": "^1.94.0",
     "react": "^19.3.1",
