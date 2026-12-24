@@ -1,4 +1,4 @@
-# Architecture de NeoGet v2.2
+# Architecture de NeoGet 3.0
 
 ## Vue d'ensemble
 
@@ -19,11 +19,11 @@ NeoGet est basé sur **Tauri 2.0**, alliant la puissance de **Rust** pour le bac
 - **Runtime** : Rust avec le framework Tauri pour un exécutable léger (~6 Mo) et sécurisé.
 - **Orchestration & File d'opérations (`OperationManager`)** : [`src-tauri/src/operations.rs`](../src-tauri/src/operations.rs) centralise les opérations WinGet (`install`, `upgrade`, `uninstall`), les déduplique par `(kind, package_id)` et les exécute séquentiellement via un sémaphore (`Semaphore::new(1)`).
 - **Journalisation & Rotation** : [`src-tauri/src/lib.rs`](../src-tauri/src/lib.rs) initialise `tauri-plugin-log` vers `%LOCALAPPDATA%\NeoGet\logs\NeoGet.log` avec rotation automatique au-delà de 5 Mo (`NeoGet.log.1`).
-- **Permissions** : Utilise le système de `capabilities` de Tauri 2.0 (`src-tauri/capabilities/default.json`) pour restreindre l'accès aux ressources système.
+- **Permissions** : Utilise le système de `capabilities` de Tauri 2.0 (`src-tauri/capabilities/default.json`), limitées à l'écoute des événements NeoGet.
 
 ### 3. Moteur Système (WinGet & Toolkit Windows)
 - **Exécution WinGet** : Utilise `tokio::process::Command` pour lancer `winget` en arrière-plan (`CREATE_NO_WINDOW`) avec acceptation des licences (`--accept-package-agreements`, `--accept-source-agreements`) et support des modes `silent` et `interactive`.
-- **Toolkit Windows** : [`src-tauri/src/commands.rs`](../src-tauri/src/commands.rs) expose la gestion des paquets AppX, du démarrage et des tâches planifiées.
+- **Toolkit Windows** : [`src-tauri/src/toolkit.rs`](../src-tauri/src/toolkit.rs) expose la gestion des paquets AppX, du démarrage et des tâches planifiées.
 
 ### 4. Centre de nettoyage (v2.4.0)
 - **Catalogue** : [`src-tauri/resources/cleanup-rules.json`](../src-tauri/resources/cleanup-rules.json) est embarqué dans le binaire (`include_str!`) et validé au chargement ([`cleanup/rules.rs`](../src-tauri/src/cleanup/rules.rs)). Aucune règle ne provient du frontend.
@@ -38,10 +38,37 @@ NeoGet est basé sur **Tauri 2.0**, alliant la puissance de **Rust** pour le bac
 - **Journal** : [`journal.rs`](../src-tauri/src/journal.rs) — reçus de nettoyage et sauvegardes système dans `%LOCALAPPDATA%\NeoGet`, avec empreinte SHA-256 vérifiée avant restauration.
 - **Empreintes** : [`util/sha256.rs`](../src-tauri/src/util/sha256.rs) — implémentation FIPS 180-4 sans dépendance, testée sur vecteurs officiels.
 
-### 6. Services, démarrage et santé système
-- **Services** : [`services.rs`](../src-tauri/src/services.rs) — inventaire CIM, édition du type de démarrage via `sc.exe`, liste de services critiques protégés, sauvegarde du type de démarrage précédent.
-- **Démarrage** : [`commands.rs`](../src-tauri/src/commands.rs) — inventaire enrichi (cible, éditeur signataire, signature), écriture `StartupApproved` précédée d'une sauvegarde.
-- **Santé système** : [`health.rs`](../src-tauri/src/health.rs) — contrôles en lecture seule, sévérité, recommandations et actions correctives (DISM + SFC, `chkdsk /scan`, Defender).
+### 6. Services et démarrage
+- **Services** : [`services.rs`](../src-tauri/src/services.rs) — inventaire CIM, type de démarrage via `sc.exe`, services critiques protégés, sauvegarde de l'état précédent.
+- **Apps, démarrage, tâches** : [`toolkit.rs`](../src-tauri/src/toolkit.rs) — l'état `StartupApproved` est écrit valeur par valeur via le registre.
+
+### 7. Diagnostic, réparation et rapports (v3.0.0)
+
+```text
+scripts/*.ps1 ──> collect ──> Section ──> findings ──> Finding ──> report ──> HTML / JSON / TXT
+ (lecture seule)     │                       │                       │
+                     └────────── interface ──┴───────── CLI ─────────┘
+```
+
+| Module | Rôle |
+|---|---|
+| [`exec.rs`](../src-tauri/src/exec.rs) | Seul point de lancement de PowerShell et des outils suivis : délais, arrêt de l'arbre de processus, annulation, décodage UTF-16, UTF-8 et OEM |
+| [`collect/`](../src-tauri/src/collect) | 15 collecteurs en lecture seule, cache par catégorie, trois collectes simultanées au plus |
+| [`findings.rs`](../src-tauri/src/findings.rs) | Règles pures : sections en entrée, constats en sortie |
+| [`report/`](../src-tauri/src/report) | Assemblage, masquage des secrets, anonymisation, rendu |
+| [`repair.rs`](../src-tauri/src/repair.rs) | Catalogue fixe de réparations, exécution suivie |
+| [`nettools.rs`](../src-tauri/src/nettools.rs) | Ping, traceroute, DNS, port TCP, mode d'alimentation |
+| [`cli.rs`](../src-tauri/src/cli.rs) | Analyse des arguments ; aucune logique propre |
+| [`i18n.rs`](../src-tauri/src/i18n.rs) | Catalogues partagés avec l'interface |
+
+**Contrat d'une section.** Un champ `null` n'est pas renseigné. Une liste vide signifie « rien à signaler ». Quand la lecture d'une liste échoue, elle devient `null` et `issues` porte la cause.
+
+**Convention de nommage.** Le suffixe d'un champ fixe sa mise en forme, à l'identique en Rust et en TypeScript : `_bytes`, `_percent`, `_celsius`, `_secs`, `_at`, etc. Les valeurs codées sont en minuscules et traduites par `labels.json`.
+
+**Ajouter une donnée.** Émettre le champ dans le script, ajouter son libellé dans `src/i18n/labels.json`, puis sa traduction dans `en.json`. Les tests signalent tout oubli.
+
+### 8. Internationalisation
+Le français est la langue source : le texte lui-même sert de clé. `src/i18n/en.json` contient l'anglais, utilisé pour toute langue système autre que le français. `npm test` échoue si une traduction manque. La sortie des outils Windows n'est pas traduite.
 
 ---
 
@@ -68,28 +95,22 @@ NeoGet est basé sur **Tauri 2.0**, alliant la puissance de **Rust** pour le bac
 
 ---
 
-## Structure du Code Source
+## Structure du code source
 
 ```text
-src/                              # Frontend React 19 + TypeScript
-  ├── App.tsx                     # Shell principal et navigation
-  ├── operationState.ts           # Réconciliation déterministe des opérations
-  ├── types.ts                    # Contrats TypeScript partagés
-  ├── components/                 # Vues et composants UI (Toolkit, Grid, Doctor, etc.)
-  └── hooks/                      # Hooks métier (useInstallation, useCart, useSystemStatus)
+src/
+  ├── App.tsx                  # Coquille et pages chargées à la demande
+  ├── navigation.ts            # Sections et onglets
+  ├── components/ui/           # Tableau, fiches, constats, états vides
+  ├── components/InventoryView.tsx  # Pages d'inventaire décrites par configuration
+  ├── hooks/                   # Collecte, installation, thème
+  └── i18n/                    # Traductions et libellés partagés avec Rust
 
-src-tauri/                        # Backend Tauri 2.0 + Rust
-  ├── src/
-  │    ├── main.rs                # Point d'entrée binaire
-  │    ├── lib.rs                 # Configuration Tauri, logger, état partagé et handlers IPC
-  │    ├── operations.rs          # File d'attente séquentielle et déduplication
-  │    ├── commands.rs            # WinGet, diagnostic, AppX, démarrage, tâches planifiées
-  │    ├── cleanup/               # rules.rs (catalogue), safety.rs (garde-fous), engine.rs (moteur)
-  │    ├── storage.rs             # Analyse du stockage
-  │    ├── registry.rs            # Accès natif au registre
-  │    ├── tweaks.rs              # Optimisations déclaratives et restauration
-  │    ├── journal.rs             # Reçus et sauvegardes persistantes
-  │    └── util/                  # sha256.rs, glob.rs, helpers
-  ├── resources/                  # Catalogue de règles embarqué
-  └── capabilities/               # Définition des permissions Tauri 2.0
+src-tauri/src/
+  ├── lib.rs, cli.rs           # Entrées interface et ligne de commande
+  ├── exec.rs, system.rs       # Processus, privilèges, outils natifs
+  ├── collect/, findings.rs, report/, repair.rs, nettools.rs
+  ├── winget.rs, operations.rs # WinGet et file d'opérations
+  ├── toolkit.rs, services.rs, tweaks.rs, registry.rs, journal.rs
+  └── cleanup/, storage.rs, util/
 ```

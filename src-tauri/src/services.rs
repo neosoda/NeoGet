@@ -281,7 +281,7 @@ $items = Get-CimInstance -ClassName Win32_Service -ErrorAction Stop |
 ConvertTo-Json -InputObject @($items) -Depth 4 -Compress
 "#;
 
-    let raw: Vec<CimService> = crate::commands::run_powershell_json(
+    let raw: Vec<CimService> = crate::exec::run_powershell_json(
         script,
         std::time::Duration::from_secs(90),
         "le listing des services",

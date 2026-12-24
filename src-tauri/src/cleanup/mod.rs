@@ -4,9 +4,10 @@ pub mod engine;
 pub mod rules;
 pub mod safety;
 
-use crate::commands::{is_admin, run_powershell_action};
+use crate::exec::run_powershell_action;
 use crate::journal;
 use crate::operations::OperationManager;
+use crate::system::is_admin;
 use crate::util;
 use engine::{CancelFlag, CleanupReceipt, EngineOptions, RuleReport, RuleResult, ScanReport};
 use rules::{CleanupRule, RuleMode};

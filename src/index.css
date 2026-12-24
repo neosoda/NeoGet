@@ -1,4 +1,3 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Plus+Jakarta+Sans:wght@600;700;800&family=Fira+Code:wght@500;600&display=swap');
 @import "tailwindcss" source(none);
 
 /* Keep the existing JS theme (colors, fonts, shadows, keyframes) as the source
@@ -85,28 +84,9 @@
   body {
     @apply bg-light-bg dark:bg-dark-bg text-slate-950 dark:text-slate-100;
     margin: 0;
-    font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Segoe UI Variable Text', 'Segoe UI', system-ui, sans-serif;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
-  }
-
-  body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background:
-      linear-gradient(135deg, rgba(50, 167, 243, 0.08), transparent 32%),
-      linear-gradient(225deg, rgba(34, 211, 182, 0.08), transparent 34%),
-      linear-gradient(180deg, rgba(255, 255, 255, 0.7), transparent 45%);
-  }
-
-  .dark body::before {
-    background:
-      linear-gradient(135deg, rgba(50, 167, 243, 0.12), transparent 30%),
-      linear-gradient(225deg, rgba(34, 211, 182, 0.09), transparent 34%),
-      linear-gradient(180deg, rgba(255, 255, 255, 0.025), transparent 45%);
   }
 
   h1,
@@ -115,7 +95,7 @@
   h4,
   h5,
   h6 {
-    font-family: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    font-family: 'Segoe UI Variable Display', 'Segoe UI', system-ui, sans-serif;
     font-weight: 700;
     letter-spacing: 0;
   }
@@ -123,7 +103,7 @@
   code,
   pre,
   kbd {
-    font-family: 'Fira Code', 'Source Code Pro', monospace;
+    font-family: 'Cascadia Mono', Consolas, monospace;
   }
 
   button,
@@ -132,37 +112,43 @@
   textarea {
     font: inherit;
   }
+
+  :focus-visible {
+    outline: 2px solid #0f9f8b;
+    outline-offset: 2px;
+  }
+
+  select option {
+    color: #0f172a;
+  }
+
+  input[type='checkbox'] {
+    width: 1rem;
+    height: 1rem;
+    accent-color: #0f9f8b;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    ::before,
+    ::after {
+      animation-duration: 0.01ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 }
 
 @utility surface {
-  @apply rounded-lg border border-slate-200/80 bg-white/[0.82] shadow-soft backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.055] dark:shadow-soft-dark;
+  @apply rounded-lg border border-slate-200 bg-white dark:border-white/10 dark:bg-[#0F171D];
 }
 
 @layer components {
-  .app-bg {
-    @apply bg-app-light dark:bg-app-dark;
-  }
-
-  .app-grid {
-    background-image:
-      linear-gradient(rgba(15, 23, 42, 0.045) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(15, 23, 42, 0.045) 1px, transparent 1px);
-    background-size: 48px 48px;
-    mask-image: linear-gradient(to bottom, black 0%, transparent 70%);
-  }
-
-  .dark .app-grid {
-    background-image:
-      linear-gradient(rgba(255, 255, 255, 0.035) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(255, 255, 255, 0.035) 1px, transparent 1px);
-  }
-
   .surface-soft {
-    @apply rounded-lg border border-slate-200/70 bg-white/[0.58] backdrop-blur-xl dark:border-white/10 dark:bg-white/[0.035];
+    @apply rounded-lg border border-slate-200/70 bg-white/60 dark:border-white/10 dark:bg-white/[0.035];
   }
 
   .surface-strong {
-    @apply rounded-lg border border-slate-200 bg-white shadow-soft dark:border-white/10 dark:bg-[#0F171D] dark:shadow-soft-dark;
+    @apply rounded-lg border border-slate-200 bg-white dark:border-white/10 dark:bg-[#0F171D];
   }
 
   .hairline {
@@ -170,27 +156,27 @@
   }
 
   .muted-text {
-    @apply text-slate-500 dark:text-slate-400;
+    @apply text-slate-600 dark:text-slate-400;
   }
 
   .page-title {
-    @apply font-heading text-2xl font-extrabold leading-tight tracking-normal text-slate-950 dark:text-white sm:text-3xl;
+    @apply font-heading text-2xl font-semibold leading-tight text-slate-950 dark:text-white;
   }
 
   .page-copy {
-    @apply max-w-2xl text-sm leading-6 text-slate-600 dark:text-slate-400;
+    @apply max-w-3xl text-sm leading-6 text-slate-600 dark:text-slate-400;
   }
 
   .btn-primary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-slate-950 px-4 py-2.5 text-sm font-bold text-white transition duration-200 hover:bg-slate-800 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-slate-950 px-3.5 py-2 text-sm font-semibold text-white transition duration-200 hover:bg-slate-800 active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 dark:bg-white dark:text-slate-950 dark:hover:bg-slate-200;
   }
 
   .btn-accent {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-4 py-2.5 text-sm font-bold text-ink transition duration-200 hover:bg-accent-dark hover:text-white active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
+    @apply inline-flex items-center justify-center gap-2 rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-ink transition duration-200 hover:bg-accent-dark hover:text-white active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50;
   }
 
   .btn-secondary {
-    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white/70 px-4 py-2.5 text-sm font-bold text-slate-700 transition duration-200 hover:bg-white active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-200 dark:hover:bg-white/[0.09];
+    @apply inline-flex items-center justify-center gap-2 rounded-lg border border-slate-200 bg-white/70 px-3.5 py-2 text-sm font-semibold text-slate-700 transition duration-200 hover:bg-white active:scale-[0.98] disabled:pointer-events-none disabled:opacity-50 dark:border-white/10 dark:bg-white/[0.055] dark:text-slate-200 dark:hover:bg-white/[0.09];
   }
 
   .icon-button {
@@ -215,6 +201,43 @@
 
   .badge-warning {
     @apply inline-flex items-center gap-1.5 rounded-md border border-warning/25 bg-warning/10 px-2 py-1 text-xs font-bold text-amber-700 dark:text-warning;
+  }
+
+  .badge-neutral {
+    @apply inline-flex items-center gap-1.5 rounded-md border border-slate-300 px-2 py-0.5 text-xs font-medium text-slate-600 dark:border-white/15 dark:text-slate-400;
+  }
+
+  .segmented {
+    @apply inline-flex flex-wrap gap-1 rounded-lg border border-slate-200 p-1 dark:border-white/10;
+  }
+
+  .segmented button {
+    @apply rounded-md px-3 py-1.5 text-sm font-medium text-slate-600 hover:text-slate-950 dark:text-slate-400 dark:hover:text-white;
+  }
+
+  .segmented button[aria-checked='true'] {
+    @apply bg-accent/15 font-semibold text-slate-950 dark:text-white;
+  }
+
+  .console {
+    @apply max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-md bg-graphite p-3 text-xs leading-5 text-slate-200;
+  }
+
+  .data-table {
+    @apply w-full border-collapse text-sm;
+  }
+
+  .data-table th {
+    @apply whitespace-nowrap border-b border-slate-200 pb-2 pr-5 text-left text-xs font-medium text-slate-600 dark:border-white/10 dark:text-slate-400;
+  }
+
+  .data-table th button {
+    @apply inline-flex items-center gap-1 hover:text-slate-950 dark:hover:text-white;
+  }
+
+  .data-table td {
+    @apply max-w-md border-b border-slate-100 py-2 pr-5 align-top dark:border-white/[0.06];
+    overflow-wrap: break-word;
   }
 
   .command-key {

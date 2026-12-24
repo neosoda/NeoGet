@@ -6,7 +6,7 @@
 
 use crate::cleanup::engine::{build_receipt, CancelFlag, RuleResult};
 use crate::cleanup::safety;
-use crate::commands::run_powershell_json;
+use crate::exec::run_powershell_json;
 use crate::journal;
 use crate::util;
 use serde::{Deserialize, Serialize};
@@ -123,9 +123,22 @@ impl Budget {
 }
 
 /// Valide un chemin d'analyse : local, absolu, existant.
+/// `X:\` exactement, sans composant ni préfixe réseau.
+fn is_volume_root(path: &str) -> bool {
+    let bytes = path.trim().as_bytes();
+    bytes.len() == 3
+        && bytes[0].is_ascii_alphabetic()
+        && bytes[1] == b':'
+        && matches!(bytes[2], b'\\' | b'/')
+}
+
 fn validate_scan_root(path: &str) -> Result<PathBuf, String> {
     let candidate = PathBuf::from(path);
-    safety::validate_local_path(&candidate)?;
+    // La racine d'un volume est refusée aux suppressions, mais une analyse en
+    // lecture seule part légitimement de `C:\`.
+    if !is_volume_root(path) {
+        safety::validate_local_path(&candidate)?;
+    }
     let meta = std::fs::symlink_metadata(&candidate)
         .map_err(|e| format!("Chemin inaccessible ({}) : {}", path, e))?;
     if !meta.is_dir() {
@@ -716,6 +729,17 @@ mod tests {
         assert!(validate_scan_root("").is_err());
         assert!(validate_scan_root(r"\\serveur\partage").is_err());
         assert!(validate_scan_root(r"C:\dossier-inexistant-neoget").is_err());
+    }
+
+    #[test]
+    fn volume_roots_can_be_scanned_but_never_deleted() {
+        assert!(is_volume_root(r"C:\"));
+        for other in ["C:", r"\\?\C:\", r"C:\..", "1:/", ""] {
+            assert!(!is_volume_root(other), "{other}");
+        }
+        assert!(safety::validate_local_path(Path::new(r"C:\")).is_err());
+        #[cfg(windows)]
+        assert!(validate_scan_root(r"C:\").is_ok());
     }
 
     #[test]

@@ -1,4 +1,4 @@
-use crate::commands::{self, BatchItem};
+use crate::winget::{self, BatchItem};
 use log::{error, info, warn};
 use serde::Serialize;
 use std::future::Future;
@@ -72,10 +72,13 @@ fn enqueue_install(
     item: BatchItem,
     mode: Option<String>,
 ) -> Result<OperationRecord, String> {
-    let execute_app = app.clone();
-    manager.enqueue("install", item.id.clone(), item.name.clone(), notify(app.clone()), move || async move {
-        commands::install_software(execute_app, item.id, item.name, mode).await
-    })
+    manager.enqueue(
+        "install",
+        item.id.clone(),
+        item.name.clone(),
+        notify(app.clone()),
+        move || async move { winget::install_software(item.id, item.name, mode).await },
+    )
 }
 
 #[tauri::command]
@@ -98,14 +101,13 @@ fn enqueue_upgrade(
     mode: Option<String>,
     force: bool,
 ) -> Result<OperationRecord, String> {
-    let execute_app = app.clone();
     manager.enqueue(
         "upgrade",
         item.id.clone(),
         item.name.clone(),
         notify(app.clone()),
         move || async move {
-            commands::upgrade_software(execute_app, item.id, item.name, mode, Some(force)).await
+            winget::upgrade_software(item.id, item.name, mode, Some(force)).await
         },
     )
 }
@@ -118,13 +120,12 @@ pub async fn queue_uninstall(
     name: String,
     mode: Option<String>,
 ) -> Result<OperationRecord, String> {
-    let execute_app = app.clone();
     manager.enqueue(
         "uninstall",
         id.clone(),
         name.clone(),
         notify(app),
-        move || async move { commands::uninstall_software(execute_app, id, name, mode).await },
+        move || async move { winget::uninstall_software(id, name, mode).await },
     )
 }
 

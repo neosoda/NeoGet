@@ -19,6 +19,7 @@ import type {
 } from '../types'
 import { formatBytes, riskBadgeClass, riskLabel } from '../utils/format'
 import { showToast } from './ToastContainer'
+import { errorText, t } from '../i18n'
 
 interface ProgressPayload {
   rule_id: string
@@ -43,7 +44,7 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
       setCatalog(info)
     } catch (e) {
       console.error(e)
-      showToast(`Catalogue de règles indisponible : ${e}`, 'error')
+      showToast(t('Catalogue de règles indisponible : {e}', { e: errorText(e) }), 'error')
     }
   }, [])
 
@@ -70,7 +71,7 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
       })
     } catch (e) {
       console.error(e)
-      showToast(`Analyse impossible : ${e}`, 'error')
+      showToast(t('Analyse impossible : {e}', { e: errorText(e) }), 'error')
     } finally {
       setScanning(false)
     }
@@ -120,7 +121,7 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
 
   const handleClean = async () => {
     if (selectableRules.length === 0) {
-      showToast('Sélectionnez au moins une zone à nettoyer.', 'error')
+      showToast(t('Sélectionnez au moins une zone à nettoyer.'), 'error')
       return
     }
     if (!confirming) {
@@ -137,13 +138,13 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
       })
       setReceipt(result)
       showToast(
-        `${formatBytes(result.total_deleted_bytes)} supprimés (${result.total_deleted_files} fichiers).`,
+        t('{v0} supprimés ({total_deleted_files} fichiers).', { v0: formatBytes(result.total_deleted_bytes), total_deleted_files: result.total_deleted_files }),
         result.total_errors > 0 ? 'error' : 'success'
       )
       await runScan()
     } catch (e) {
       console.error(e)
-      showToast(`Nettoyage refusé ou interrompu : ${e}`, 'error')
+      showToast(t('Nettoyage refusé ou interrompu : {e}', { e: errorText(e) }), 'error')
     } finally {
       setCleaning(false)
       setRunningRule(null)
@@ -153,7 +154,7 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
   const handleCancel = async () => {
     try {
       await invoke('cleanup_cancel')
-      showToast('Annulation demandée.', 'info')
+      showToast(t('Annulation demandée.'), 'info')
     } catch (e) {
       console.error(e)
     }
@@ -168,9 +169,9 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
       })
       setExclusions(updated)
       setNewExclusion('')
-      showToast('Exclusion enregistrée. Relancez l’analyse.', 'info')
+      showToast(t('Exclusion enregistrée. Relancez l’analyse.'), 'info')
     } catch (e) {
-      showToast(`Exclusion refusée : ${e}`, 'error')
+      showToast(t('Exclusion refusée : {e}', { e: errorText(e) }), 'error')
     }
   }
 
@@ -181,37 +182,35 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
       })
       setExclusions(updated)
     } catch (e) {
-      showToast(`Suppression impossible : ${e}`, 'error')
+      showToast(t('Suppression impossible : {e}', { e: errorText(e) }), 'error')
     }
   }
 
   return (
     <div className="space-y-5 pb-24">
-      <div className="surface-strong p-5">
+      <div>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
-          <div>
-            <h2 className="page-title">Centre de nettoyage</h2>
+          <div className="min-w-0 flex-1">
+            <h1 className="page-title">{t('Centre de nettoyage')}</h1>
             <p className="page-copy mt-2">
-              Analyse non destructive, sélection explicite, puis suppression contrôlée. Seules les
-              règles du catalogue embarqué peuvent être exécutées : aucun chemin libre n’est accepté
-              depuis l’interface.
+              {t('Analyse non destructive, sélection explicite, puis suppression contrôlée. Seules les règles du catalogue embarqué peuvent être exécutées : aucun chemin libre n’est accepté depuis l’interface.')}
             </p>
             {catalog && (
               <p className="mt-2 text-xs font-semibold text-slate-500">
-                Catalogue v{catalog.catalog_version} — {catalog.rule_count} règles,{' '}
-                {catalog.categories.length} catégories
+                {t('Catalogue v')}{catalog.catalog_version} — {catalog.rule_count}{' '}{t('règles,')}{' '}
+                {catalog.categories.length}{' '}{t('catégories')}
               </p>
             )}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 lg:shrink-0">
             <button onClick={runScan} disabled={scanning || cleaning} className="btn-secondary" type="button">
               <RefreshCw className={`h-4 w-4 ${scanning ? 'animate-spin' : ''}`} />
-              {scanning ? 'Analyse...' : 'Analyser'}
+              {scanning ? t('Analyse...') : t('Analyser')}
             </button>
             {cleaning && (
               <button onClick={handleCancel} className="btn-secondary" type="button">
                 <X className="h-4 w-4" />
-                Annuler
+                {t('Annuler')}
               </button>
             )}
           </div>
@@ -226,7 +225,7 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
             <div className="surface-soft flex min-h-[320px] flex-col items-center justify-center p-8 text-center">
               <div className="h-12 w-12 animate-spin rounded-full border-4 border-accent/20 border-t-accent" />
               <p className="mt-4 text-sm font-bold text-slate-600 dark:text-slate-300">
-                Analyse des zones nettoyables en cours…
+                {t('Analyse des zones nettoyables en cours…')}
               </p>
             </div>
           )}
@@ -234,7 +233,7 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
           {rulesByCategory.map(([category, rules]) => (
             <div key={category} className="surface-strong p-5">
               <h3 className="font-heading text-base font-extrabold capitalize text-slate-950 dark:text-white">
-                {category}
+                {t(category)}
               </h3>
               <div className="mt-4 space-y-2">
                 {rules.map(rule => {
@@ -259,37 +258,37 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
                       <div className="min-w-0 flex-1">
                         <div className="flex flex-wrap items-center gap-2">
                           <span className="text-sm font-extrabold text-slate-950 dark:text-white">
-                            {rule.name}
+                            {t(rule.name)}
                           </span>
                           <span className={riskBadgeClass(rule.risk)}>{riskLabel(rule.risk)}</span>
                           {rule.requires_admin && (
                             <span className="badge-warning">
                               <Lock className="h-3 w-3" />
-                              Administrateur
+                              {t('Administrateur')}
                             </span>
                           )}
-                          {isRunning && <span className="badge-warning">En cours…</span>}
+                          {isRunning && <span className="badge-warning">{t('En cours…')}</span>}
                         </div>
                         <p className="mt-1 text-xs leading-5 text-slate-600 dark:text-slate-400">
-                          {rule.description}
+                          {t(rule.description)}
                         </p>
                         <div className="mt-2 flex flex-wrap items-center gap-3 text-xs font-semibold text-slate-500">
                           {rule.estimate_measurable ? (
                             <>
-                              <span>{formatBytes(rule.estimated_bytes)} estimés</span>
-                              <span>{rule.file_count} fichier(s)</span>
+                              <span>{formatBytes(rule.estimated_bytes)}{' '}{t('estimés')}</span>
+                              <span>{rule.file_count}{' '}{t('fichier(s)')}</span>
                             </>
                           ) : (
-                            <span>Volume non mesurable avant exécution</span>
+                            <span>{t('Volume non mesurable avant exécution')}</span>
                           )}
                           {rule.requires_process_closed && (
-                            <span>Fermer {rule.requires_process_closed}</span>
+                            <span>{t('Fermer')}{' '}{rule.requires_process_closed}</span>
                           )}
                         </div>
                         {rule.unavailable_reason && (
                           <p className="mt-2 flex items-center gap-1.5 text-xs font-semibold text-amber-700 dark:text-warning">
                             <AlertTriangle className="h-3.5 w-3.5" />
-                            {rule.unavailable_reason}
+                            {t(rule.unavailable_reason)}
                           </p>
                         )}
                       </div>
@@ -304,24 +303,23 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
         <aside className="space-y-5">
           <div className="surface-strong p-5">
             <h3 className="font-heading text-base font-extrabold text-slate-950 dark:text-white">
-              Sélection
+              {t('Sélection')}
             </h3>
             <p className="mt-3 text-3xl font-extrabold text-teal-700 dark:text-accent">
               {formatBytes(selectedBytes)}
             </p>
             <p className="mt-1 text-xs font-semibold text-slate-500">
-              {selectableRules.length} règle(s) sélectionnée(s) — estimation, pas une garantie.
+              {selectableRules.length}{' '}{t('règle(s) sélectionnée(s) — estimation, pas une garantie.')}
             </p>
 
             {confirming && (
               <div role="alert" className="mt-4 space-y-3 rounded-lg border border-warning/40 p-3">
                 <p className="flex items-start gap-2 text-xs font-semibold text-slate-700 dark:text-slate-300">
                   <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-warning" />
-                  Supprimer définitivement les fichiers de {selectableRules.length} règle(s) ? Les
-                  fichiers verrouillés seront ignorés et comptabilisés.
+                  {t('Supprimer définitivement les fichiers de')}{' '}{selectableRules.length}{' '}{t('règle(s) ? Les fichiers verrouillés seront ignorés et comptabilisés.')}
                 </p>
                 <button onClick={() => setConfirming(false)} className="btn-secondary w-full text-xs" type="button">
-                  Annuler
+                  {t('Annuler')}
                 </button>
               </div>
             )}
@@ -337,27 +335,26 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
               ) : (
                 <Trash2 className="h-4 w-4" />
               )}
-              {cleaning ? 'Nettoyage...' : confirming ? 'Confirmer la suppression' : 'Nettoyer'}
+              {cleaning ? t('Nettoyage...') : confirming ? t('Confirmer la suppression') : t('Nettoyer')}
             </button>
           </div>
 
           <div className="surface-strong p-5">
             <h3 className="font-heading text-base font-extrabold text-slate-950 dark:text-white">
-              Exclusions
+              {t('Exclusions')}
             </h3>
             <p className="mt-1 text-xs leading-5 text-slate-500">
-              Motifs de chemin ou de nom (ex. <code>C:\Users\moi\Documents\*</code>). Ils ne peuvent
-              que réduire le périmètre nettoyé.
+              {t('Motifs de chemin ou de nom (ex.')}{' '}<code>{'C:\\Users\\*\\Documents'}</code>{t('). Ils ne peuvent que réduire le périmètre nettoyé.')}
             </p>
             <div className="mt-3 flex gap-2">
               <input
                 value={newExclusion}
                 onChange={event => setNewExclusion(event.target.value)}
-                placeholder="Motif à exclure"
+                placeholder={t('Motif à exclure')}
                 className="input-field text-xs"
               />
               <button onClick={handleAddExclusion} className="btn-secondary px-3 text-xs" type="button">
-                Ajouter
+                {t('Ajouter')}
               </button>
             </div>
             {exclusions.length > 0 && (
@@ -372,7 +369,7 @@ export default function CleanupView({ isAdmin }: { isAdmin: boolean }) {
                       onClick={() => handleRemoveExclusion(pattern)}
                       className="text-slate-400 hover:text-rose-500"
                       type="button"
-                      aria-label={`Retirer ${pattern}`}
+                      aria-label={t('Retirer {pattern}', { pattern })}
                     >
                       <X className="h-3.5 w-3.5" />
                     </button>
@@ -412,23 +409,23 @@ function ReceiptPanel({ receipt, onDismiss }: { receipt: CleanupReceipt; onDismi
           </div>
           <div>
             <h3 className="font-heading text-base font-extrabold text-slate-950 dark:text-white">
-              Bilan réel du nettoyage
+              {t('Bilan réel du nettoyage')}
             </h3>
             <p className="text-xs font-semibold text-slate-500">
-              {receipt.duration_secs} s — {receipt.rules.length} règle(s) traitée(s)
+              {receipt.duration_secs} s — {receipt.rules.length}{' '}{t('règle(s) traitée(s)')}
             </p>
           </div>
         </div>
-        <button onClick={onDismiss} className="icon-button" type="button" aria-label="Fermer le bilan">
+        <button onClick={onDismiss} className="icon-button" type="button" aria-label={t('Fermer le bilan')}>
           <X className="h-4 w-4" />
         </button>
       </div>
 
       <div className="mt-4 grid gap-3 sm:grid-cols-4">
-        <Metric label="Estimé" value={formatBytes(receipt.total_estimated_bytes)} />
-        <Metric label="Supprimé" value={formatBytes(receipt.total_deleted_bytes)} highlight />
-        <Metric label="Fichiers supprimés" value={String(receipt.total_deleted_files)} />
-        <Metric label="Ignorés / erreurs" value={`${receipt.total_skipped_files} / ${receipt.total_errors}`} />
+        <Metric label={t('Estimé')} value={formatBytes(receipt.total_estimated_bytes)} />
+        <Metric label={t('Supprimé')} value={formatBytes(receipt.total_deleted_bytes)} highlight />
+        <Metric label={t('Fichiers supprimés')} value={String(receipt.total_deleted_files)} />
+        <Metric label={t('Ignorés / erreurs')} value={`${receipt.total_skipped_files} / ${receipt.total_errors}`} />
       </div>
 
       <div className="mt-4 space-y-2">
@@ -438,7 +435,7 @@ function ReceiptPanel({ receipt, onDismiss }: { receipt: CleanupReceipt; onDismi
             className="rounded-lg border border-slate-200/70 p-3 text-xs dark:border-white/10"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <span className="font-bold text-slate-900 dark:text-white">{rule.name}</span>
+              <span className="font-bold text-slate-900 dark:text-white">{t(rule.name)}</span>
               <span
                 className={
                   rule.status === 'cleaned'
@@ -449,18 +446,18 @@ function ReceiptPanel({ receipt, onDismiss }: { receipt: CleanupReceipt; onDismi
                 }
               >
                 {rule.status === 'cleaned'
-                  ? 'Nettoyé'
+                  ? t('Nettoyé')
                   : rule.status === 'skipped'
-                    ? 'Ignoré'
+                    ? t('Ignoré')
                     : rule.status === 'partial'
-                      ? 'Partiel'
-                      : 'Échec'}
+                      ? t('Partiel')
+                      : t('Échec')}
               </span>
             </div>
             <p className="mt-1 text-slate-500">
-              {formatBytes(rule.deleted_bytes)} supprimés sur {formatBytes(rule.estimated_bytes)} —{' '}
-              {rule.deleted_files} fichier(s), {rule.skipped_files} ignoré(s), {rule.error_count}{' '}
-              erreur(s)
+              {formatBytes(rule.deleted_bytes)}{' '}{t('supprimés sur')}{' '}{formatBytes(rule.estimated_bytes)} —{' '}
+              {rule.deleted_files}{' '}{t('fichier(s),')}{' '}{rule.skipped_files}{' '}{t('ignoré(s),')}{' '}{rule.error_count}{' '}
+              {t('erreur(s)')}
             </p>
             {rule.reason && <p className="mt-1 font-semibold text-amber-700 dark:text-warning">{rule.reason}</p>}
             {rule.errors.length > 0 && (
@@ -478,7 +475,7 @@ function ReceiptPanel({ receipt, onDismiss }: { receipt: CleanupReceipt; onDismi
 
       <p className="mt-4 flex items-center gap-2 text-xs font-semibold text-slate-500">
         <Sparkles className="h-3.5 w-3.5" />
-        Ce bilan est journalisé dans l’espace Historique.
+        {t('Ce bilan est journalisé dans l’espace Historique.')}
       </p>
     </div>
   )

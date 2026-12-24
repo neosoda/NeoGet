@@ -3,6 +3,7 @@ import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import { CartItem, OperationRecord, ProgressPayload } from '../types'
 import { reconcileOperation } from '../operationState'
+import { t } from '../i18n'
 
 const active = (item: OperationRecord) => item.status === 'queued' || item.status === 'running'
 const mode = () => localStorage.getItem('neoget-install-mode') === 'interactive' ? 'interactive' : 'silent'
@@ -102,7 +103,7 @@ export function useInstallation(clearCart: () => void) {
       current_index: completed.length,
       total: selected.length,
       current_name: current.packageName,
-      message: active(current) ? `${current.status === 'queued' ? 'En attente' : 'En cours'} : ${current.packageName}` : `${completed.length} opération(s) terminée(s)`,
+      message: active(current) ? `${current.status === 'queued' ? t('En attente') : t('En cours')} : ${current.packageName}` : t('{length} opération(s) terminée(s)', { length: completed.length }),
       progress_percent: Math.round(completed.length / selected.length * 100),
       is_finished: completed.length === selected.length,
       error: failed.length ? failed.map(item => `${item.packageName} : ${item.error}`).join('\n') : null

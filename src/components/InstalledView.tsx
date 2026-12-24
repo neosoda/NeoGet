@@ -3,6 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { AlertTriangle, CheckCircle2, RefreshCw, Search, ShieldCheck, Trash2, X } from 'lucide-react'
 import { invoke } from '@tauri-apps/api/core'
 import { InstalledResult } from '../types'
+import { errorText, t } from '../i18n'
 
 interface InstalledViewProps {
   onUninstall: (id: string, name: string) => Promise<void>
@@ -20,7 +21,7 @@ function normalizeInstalledResult(app: Partial<InstalledResult> | null | undefin
   return {
     name: name || id,
     id: id || name,
-    version: String(app.version ?? '').trim() || 'Inconnue',
+    version: String(app.version ?? '').trim() || t('Inconnue'),
     available: String(app.available ?? '').trim(),
     source: String(app.source ?? '').trim()
   }
@@ -52,7 +53,7 @@ export default function InstalledView({ onUninstall, activePackages }: Installed
       if (request === requestId.current) setInstalledApps(normalizedResults)
     } catch (e) {
       console.error(e)
-      if (request === requestId.current) setError(`Impossible de récupérer la liste des logiciels installés : ${e}`)
+      if (request === requestId.current) setError(t('Impossible de récupérer la liste des logiciels installés : {e}', { e: errorText(e) }))
     } finally {
       if (request === requestId.current) setLoading(false)
     }
@@ -90,7 +91,7 @@ export default function InstalledView({ onUninstall, activePackages }: Installed
       await onUninstall(id, name)
     } catch (e) {
       console.error(e)
-      setError(`Échec de la désinstallation de ${name} : ${e}`)
+      setError(t('Échec de la désinstallation de {name} : {e}', { name, e: errorText(e) }))
     } finally {
       setUninstallingAppId(null)
     }
@@ -98,32 +99,32 @@ export default function InstalledView({ onUninstall, activePackages }: Installed
 
   return (
     <div className="space-y-5 pb-24">
-      <div className="surface-strong p-5">
+      <div>
         <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <h2 className="page-title">Logiciels installés</h2>
+            <h1 className="page-title">{t('Logiciels installés')}</h1>
             <p className="page-copy mt-2">
-              Retrouvez les applications présentes sur le poste, filtrez rapidement et désinstallez sans perdre le fil.
+              {t('Retrouvez les applications présentes sur le poste, filtrez rapidement et désinstallez sans perdre le fil.')}
             </p>
           </div>
           <button onClick={fetchInstalledApps} disabled={loading} className="btn-secondary self-start" type="button">
             <RefreshCw className={`h-4 w-4 ${loading ? 'animate-spin' : ''}`} />
-            {loading ? 'Actualisation...' : 'Actualiser'}
+            {loading ? t('Actualisation...') : t('Actualiser')}
           </button>
         </div>
 
         <div className="mt-5 grid gap-3 sm:grid-cols-3">
           <div className="rounded-lg border border-slate-200/70 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
             <p className="text-2xl font-extrabold text-slate-950 dark:text-white">{installedApps.length}</p>
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">applications</p>
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{t('applications')}</p>
           </div>
           <div className="rounded-lg border border-slate-200/70 bg-slate-50 p-3 dark:border-white/10 dark:bg-white/[0.04]">
             <p className="text-2xl font-extrabold text-slate-950 dark:text-white">{filteredApps.length}</p>
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">visibles</p>
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-slate-500">{t('visibles')}</p>
           </div>
           <div className="rounded-lg border border-success/20 bg-success/10 p-3">
-            <p className="text-2xl font-extrabold text-emerald-700 dark:text-success">Local</p>
-            <p className="text-xs font-bold uppercase tracking-[0.12em] text-emerald-700/80 dark:text-success/80">inventaire</p>
+            <p className="text-2xl font-extrabold text-emerald-700 dark:text-success">{t('Local')}</p>
+            <p className="text-xs font-bold uppercase tracking-[0.12em] text-emerald-700/80 dark:text-success/80">{t('inventaire')}</p>
           </div>
         </div>
       </div>
@@ -142,7 +143,7 @@ export default function InstalledView({ onUninstall, activePackages }: Installed
           <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <input
             type="text"
-            placeholder="Filtrer par nom, version ou package ID..."
+            placeholder={t('Filtrer par nom, version ou package ID...')}
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
             className="input-field pl-10"
@@ -161,8 +162,8 @@ export default function InstalledView({ onUninstall, activePackages }: Installed
             className="surface-soft flex min-h-[360px] flex-col items-center justify-center p-8 text-center"
           >
             <div className="h-14 w-14 rounded-full border-4 border-primary/20 border-t-primary animate-spin" />
-            <h3 className="mt-5 font-heading text-lg font-extrabold text-slate-950 dark:text-white">Inventaire en cours</h3>
-            <p className="mt-1 text-sm font-medium text-slate-500">Lecture des applications installées localement.</p>
+            <h3 className="mt-5 font-heading text-lg font-extrabold text-slate-950 dark:text-white">{t('Inventaire en cours')}</h3>
+            <p className="mt-1 text-sm font-medium text-slate-500">{t('Lecture des applications installées localement.')}</p>
           </motion.div>
         ) : filteredApps.length > 0 ? (
           <motion.div
@@ -173,10 +174,10 @@ export default function InstalledView({ onUninstall, activePackages }: Installed
             className="surface-strong overflow-hidden"
           >
             <div className="grid grid-cols-[minmax(0,1fr)_140px_130px_180px] gap-4 border-b border-slate-200/70 px-4 py-3 text-xs font-black uppercase tracking-[0.14em] text-slate-500 dark:border-white/10 max-lg:hidden">
-              <span>Application</span>
-              <span>Version</span>
-              <span>Source</span>
-              <span className="text-right">Gestion</span>
+              <span>{t('Application')}</span>
+              <span>{t('Version')}</span>
+              <span>{t('Source')}</span>
+              <span className="text-right">{t('Gestion')}</span>
             </div>
             <div className="divide-y divide-slate-200/70 dark:divide-white/10">
               {filteredApps.map((app, idx) => {
@@ -195,7 +196,7 @@ export default function InstalledView({ onUninstall, activePackages }: Installed
                     <span className="w-fit rounded-md bg-slate-100 px-2 py-1 font-mono text-xs font-bold text-slate-500 dark:bg-white/[0.055]">
                       v{app.version}
                     </span>
-                    <span className="text-xs font-bold text-slate-500">{app.source || 'Local'}</span>
+                    <span className="text-xs font-bold text-slate-500">{app.source || t('Local')}</span>
 
                     {isConfirming ? (
                       <div className="flex gap-2 lg:justify-end">
@@ -206,7 +207,7 @@ export default function InstalledView({ onUninstall, activePackages }: Installed
                           type="button"
                         >
                           <CheckCircle2 className="h-3.5 w-3.5" />
-                          Confirmer
+                          {t('Confirmer')}
                         </button>
                         <button
                           onClick={() => setConfirmUninstallId(null)}
@@ -214,7 +215,7 @@ export default function InstalledView({ onUninstall, activePackages }: Installed
                           type="button"
                         >
                           <X className="h-3.5 w-3.5" />
-                          Annuler
+                          {t('Annuler')}
                         </button>
                       </div>
                     ) : (
@@ -230,7 +231,7 @@ export default function InstalledView({ onUninstall, activePackages }: Installed
                           ) : (
                             <Trash2 className="h-3.5 w-3.5" />
                           )}
-                          {isUninstalling ? 'Désinstallation...' : 'Désinstaller'}
+                          {isUninstalling ? t('Désinstallation...') : t('Désinstaller')}
                         </span>
                       </button>
                     )}
@@ -249,10 +250,10 @@ export default function InstalledView({ onUninstall, activePackages }: Installed
           >
             <Search className="h-8 w-8 text-slate-400" />
             <h3 className="mt-4 font-heading text-lg font-extrabold text-slate-950 dark:text-white">
-              {searchQuery ? 'Aucun résultat' : 'Aucun logiciel détecté'}
+              {searchQuery ? t('Aucun résultat') : t('Aucun logiciel détecté')}
             </h3>
             <p className="mt-1 max-w-md text-sm leading-6 text-slate-500">
-              {searchQuery ? 'Modifiez le filtre pour retrouver une application.' : 'L’inventaire local ne contient pas encore de résultats affichables.'}
+              {searchQuery ? t('Modifiez le filtre pour retrouver une application.') : t('L’inventaire local ne contient pas encore de résultats affichables.')}
             </p>
           </motion.div>
         )}

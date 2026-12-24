@@ -63,24 +63,100 @@ jobs:
       - name: Rust fmt check
         run: cargo fmt --manifest-path src-tauri/Cargo.toml --all -- --check
         env:
-          CARGO_TARGET_DIR: src-tauri/target
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
 
       - name: Rust clippy
         run: cargo clippy --manifest-path src-tauri/Cargo.toml --all-targets --locked -- -D warnings
         env:
-          CARGO_TARGET_DIR: src-tauri/target
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
 
       - name: Rust check
         run: cargo check --manifest-path src-tauri/Cargo.toml --locked
         env:
-          CARGO_TARGET_DIR: src-tauri/target
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
 
       - name: Rust tests
         run: cargo test --manifest-path src-tauri/Cargo.toml --locked
         env:
-          CARGO_TARGET_DIR: src-tauri/target
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
+
+      # Interroge réellement le poste : un collecteur sans aucune donnée échoue.
+      - name: System collectors on a real Windows host
+        run: cargo test --manifest-path src-tauri/Cargo.toml --locked -- --ignored --nocapture every_collector_answers
+        env:
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
 
       - name: Build Tauri app
         run: npm run tauri:build
         env:
-          CARGO_TARGET_DIR: src-tauri/target
+          CARGO_TARGET_DIR: ${{ github.workspace }}/src-tauri/target
+
+      - name: CLI smoke test
+        shell: pwsh
+        run: ./scripts/smoke-cli.ps1 -Exe ./NeoGet.exe -Output ./smoke
+
+      - name: Interface smoke test
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: |
+          # WebView2 ignore la variable d'environnement d'un processus élevé :
+          # le port de test passe par une stratégie, sur ce runner éphémère.
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2\AdditionalBrowserArguments'
+          New-Item -Path $key -Force | Out-Null
+          New-ItemProperty -Path $key -Name 'NeoGet.exe' -Value '--remote-debugging-port=9333' -Force | Out-Null
+          npm install --no-save --no-audit --no-fund playwright-core@1
+          node scripts/smoke-ui.mjs ./NeoGet.exe ./smoke
+
+      - name: Installer smoke test
+        if: ${{ !cancelled() }}
+        shell: pwsh
+        run: ./scripts/smoke-installer.ps1 -Setup (Get-ChildItem src-tauri/target/release/bundle/nsis/*.exe | Select-Object -First 1).FullName
+
+      - name: Keep build and smoke results
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: neoget-windows
+          path: |
+            NeoGet.exe
+            smoke/
+            src-tauri/target/release/bundle/nsis/*.exe
+          retention-days: 7
+
+  # Prépare le brouillon de la version en cours avec les binaires validés
+  # ci-dessus. Une version déjà publiée n'est jamais modifiée, et la publication,
+  # qui crée l'étiquette, reste une décision manuelle.
+  draft-release:
+    if: github.ref == 'refs/heads/main'
+    needs: build-windows
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Get the validated build
+        uses: actions/download-artifact@v8
+        with:
+          name: neoget-windows
+          path: build
+
+      - name: Create the draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(jq -r .version package.json)"
+          tag="v$version"
+          state="$(gh release view "$tag" --json isDraft --jq .isDraft 2>/dev/null || echo none)"
+          if [ "$state" = false ]; then echo "$tag est déjà publiée."; exit 0; fi
+          if [ "$state" = true ]; then gh release delete "$tag" --yes; fi
+          mkdir assets
+          cp build/NeoGet.exe "assets/NeoGet-$version-x64.exe"
+          cp build/src-tauri/target/release/bundle/nsis/*.exe "assets/NeoGet-Setup-$version-x64.exe"
+          # Notes : la section de cette version dans le journal des modifications.
+          awk -v v="$version" 'index($0, "## [" v "]") {on=1; next} /^## \[/ {on=0} on' docs/CHANGELOG.md > notes.md
+          cd assets
+          sha256sum --binary *.exe > SHA256SUMS.txt
+          zip -qj captures-de-controle.zip ../build/smoke/*.png
+          gh release create "$tag" --draft --target "$GITHUB_SHA" --title "NeoGet $version" --notes-file ../notes.md *
