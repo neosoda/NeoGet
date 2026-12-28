@@ -15,9 +15,9 @@
     "tauri:build": "tauri build && node scripts/copy-release-exe.mjs"
   },
   "dependencies": {
-    "@tauri-apps/api": "~2.12.5",
+    "@tauri-apps/api": "~2.13.0",
     "framer-motion": "^14.14.0",
-    "lucide-react": "^1.94.0",
+    "lucide-react": "^1.95.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
   },
@@ -27,7 +27,7 @@
     "@types/node": "^24.19.2",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
-    "@vitejs/plugin-react": "^6.3.1",
+    "@vitejs/plugin-react": "^6.4.0",
     "tailwindcss": "^4.3.3",
     "typescript": "^7.1.2",
     "vite": "^8.3.5"
